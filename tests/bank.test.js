@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BANK, CHAPTER_LIST } from '../bank.js';
+import { GEN, makeVariant } from '../variants.js';
+import { SUMMARY, CARDS, CHEAT } from '../study.js';
+import { makeQueue, shuffle, normalize, gradeChoice } from '../engine.js';
+
+test('문제은행: 100문제, 고유 ID, 유효한 보기와 해설', () => {
+  assert.equal(BANK.length, 100);
+  assert.equal(new Set(BANK.map(q => q.id)).size, 100);
+  const chapters = new Set(CHAPTER_LIST.map(c => c.ch));
+  for (const q of BANK) {
+    assert.ok(chapters.has(q.ch), q.id);
+    assert.ok(q.explanation.length > 15, q.id);
+    assert.ok(q.question.length > 5, q.id);
+    if (q.type === 'mc') { assert.equal(q.options.length, 4, q.id); assert.equal(new Set(q.options).size, 4, q.id); assert.ok(q.options.includes(q.answer), q.id); }
+    if (q.type === 'ox') assert.ok(['O', 'X'].includes(q.answer), q.id);
+    if (q.type === 'short') assert.ok(q.aliases.length, q.id);
+  }
+  assert.ok(!BANK.some(q => q.chapter.includes('Ch.9')));
+});
+
+test('모든 계산형 생성기는 500번 생성해도 유효하고 숫자가 실제로 바뀐다', () => {
+  for (const name of Object.keys(GEN)) {
+    const seen = new Set();
+    for (let i = 0; i < 500; i++) {
+      const v = makeVariant(name);
+      assert.equal(v.options.length, 4, `${name}: 보기 4개`);
+      assert.equal(new Set(v.options).size, 4, `${name}: 보기 중복 ${JSON.stringify(v.options)}`);
+      assert.ok(v.options.includes(v.answer), `${name}: 정답 포함`);
+      assert.ok(v.explanation.length > 10);
+      assert.ok(!/NaN|undefined|Infinity/.test(v.question + v.answer + v.explanation + v.options.join()), `${name}: ${v.question}`);
+      seen.add(v.question);
+    }
+    assert.ok(seen.size >= 5, `${name}: 변형 종류가 너무 적음(${seen.size})`);
+  }
+  assert.ok(BANK.filter(q => q.gen).length >= 30);
+});
+
+test('계산형 정답을 독립적으로 검증', () => {
+  const r = seq => () => seq.shift() ?? 0.5;
+  // 출력 크기 공식, 파라미터 수, 퍼플렉서티를 직접 재계산
+  for (let i = 0; i < 300; i++) {
+    const v = makeVariant('outSize');
+    const m = v.question.match(/입력 (\d+)×\d+, 필터 (\d+)×\d+, 패딩 (\d+), 스트라이드 (\d+)/);
+    const [H, F, P, S] = m.slice(1).map(Number);
+    assert.equal(Number(v.answer), (H + 2 * P - F) / S + 1);
+  }
+  for (let i = 0; i < 300; i++) {
+    const v = makeVariant('convParams');
+    const m = v.question.match(/채널 (\d+)개, (\d+)×\d+ 필터 (\d+)개/);
+    const [C, K, FN] = m.slice(1).map(Number);
+    assert.equal(Number(v.answer), FN * (C * K * K + 1));
+  }
+  for (let i = 0; i < 300; i++) {
+    const v = makeVariant('conv');
+    const nums = v.question.split('\n').filter(l => /^[0-9 ]+$/.test(l.trim()) && l.trim()).map(l => l.trim().split(' ').map(Number));
+    const X = nums.slice(0, 3), F = nums.slice(3, 5);
+    const m = v.question.match(/(\d)행 (\d)열/);
+    const rr = Number(m[1]) - 1, cc = Number(m[2]) - 1;
+    let s = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) s += X[rr + a][cc + b] * F[a][b];
+    assert.equal(Number(v.answer), s);
+  }
+  for (let i = 0; i < 300; i++) {
+    const v = makeVariant('pmi');
+    const m = v.question.match(/N=(\d+), C\(x\)=(\d+), C\(y\)=(\d+), 동시발생 횟수 C\(x, y\)=(\d+)/);
+    const [N, a, b, c] = m.slice(1).map(Number);
+    assert.equal(Number(v.answer.replace('−', '-')), Math.round(Math.log2(c * N / (a * b))));
+  }
+  void r;
+});
+
+test('학습 자료: 요약 9개 챕터, 카드, 치트시트', () => {
+  assert.equal(SUMMARY.length, 9);
+  assert.deepEqual(SUMMARY.map(s => s.ch), [7, 8, 10, 11, 12, 13, 14, 15, 16]);
+  assert.ok(CARDS.length >= 50 && new Set(CARDS.map(c => c.id)).size === CARDS.length);
+  assert.equal(CHEAT.length, 9);
+});
+
+test('엔진: 셔플은 보기를 보존하고 채점은 정답만 맞다고 한다', () => {
+  for (const q of BANK.filter(q => q.type !== 'short')) {
+    const s = shuffle(q.options);
+    assert.deepEqual([...s].sort(), [...q.options].sort());
+    for (const o of s) assert.equal(gradeChoice(q, o), o === q.answer);
+  }
+  assert.equal(makeQueue(BANK, 10).length, 10);
+  assert.equal(makeQueue(BANK, 'all').length, 100);
+  assert.equal(normalize(' word_to_id '), normalize('word to id'));
+});

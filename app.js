@@ -1,58 +1,371 @@
-import { createLearning, LESSONS } from './lessons.js';
-import {shuffle, normalize, makeQueue, gradeChoice} from './engine.js';
-const $=s=>document.querySelector(s), main=$('#main');
-const subjects={db:{name:'데이터베이스',en:'DATABASE',world:'01',color:'#c4f579',desc:'데이터의 숲에서 관계와 SQL을 탐험하세요.',icon:'database'},ai:{name:'인공지능',en:'ARTIFICIAL INTELLIGENCE',world:'02',color:'#baa5ff',desc:'학습의 원리를 찾아 지능의 탑을 올라가세요.',icon:'robot'},se:{name:'소프트웨어공학',en:'SOFTWARE ENGINEERING',world:'03',color:'#8fb9ff',desc:'좋은 소프트웨어를 만드는 여정을 시작하세요.',icon:'castle'},sg:{name:'반도체와 생성형 AI',en:'SEMICONDUCTORS & GENERATIVE AI',world:'04',color:'#ffc46b',desc:'트랜지스터에서 이미지 생성까지, 칩의 도시를 밝히세요.',icon:'chip'}};
-const KEY='midterm-quest-v1';
-const fresh=()=>({version:1,xp:0,solved:[],wrong:{},records:[],settings:{timer:false,sound:false},session:null,lessons:{},activeLesson:null});
-let data=fresh(),bank=[],tick=null,session=null,setup={subject:'db',chapter:'all',type:'mixed',count:10},view='home',storageFailed=false,audioCtx;
-try {const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.version===1){data={...fresh(),...saved};data.settings={...fresh().settings,...saved.settings};if(!Array.isArray(data.solved)||!Array.isArray(data.records)||!data.wrong||typeof data.wrong!=='object')data=fresh();}}catch{storageFailed=true;}
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){data.session=session;try{localStorage.setItem(KEY,JSON.stringify(data));}catch{storageFailed=true;}$('#level').textContent=`LV. ${String(Math.floor(data.xp/100)+1).padStart(2,'0')}`;$('#storage-warning').textContent=storageFailed?'현재 브라우저에서 저장이 제한되어 있습니다. 기록 내보내기를 이용해 주세요.':'';}
-function toast(msg){$('#toast').textContent=msg;$('#toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').style.display='none',2800);}
-function stopTimer(){clearInterval(tick);tick=null;}
-function render(html,focus=true){main.innerHTML=html;if(focus){window.scrollTo({top:0,behavior:'auto'});main.focus({preventScroll:true});}}
-function color(id){document.documentElement.style.setProperty('--accent',subjects[id]?.color||'#c4f579');}
-function sound(ok){if(!data.settings.sound)return;try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();[ok?523:220,ok?784:164].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.09;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.13);});}catch{}}
-function icon(type){const start='<svg class="pixel-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true" shape-rendering="crispEdges">',end='</svg>';if(type==='database')return start+'<path d="M8 12h8V8h32v4h8v40h-8v4H16v-4H8z" fill="currentColor" opacity=".18"/><path d="M16 8h32v4h8v12h-8v4H16v-4H8V12h8zM8 32h8v4h32v-4h8v12h-8v4H16v-4H8zM8 48h8v4h32v-4h8v8h-8v4H16v-4H8z" fill="currentColor"/><path d="M20 12h24v4H20z" fill="#101821"/>'+end;if(type==='chip')return start+'<path d="M16 16h32v32H16z" fill="currentColor"/><path d="M24 24h16v16H24z" fill="#101821"/><path d="M28 28h8v8h-8z" fill="currentColor"/><path d="M20 4h4v12h-4zM30 4h4v12h-4zM40 4h4v12h-4zM20 48h4v12h-4zM30 48h4v12h-4zM40 48h4v12h-4zM4 20h12v4H4zM4 30h12v4H4zM4 40h12v4H4zM48 20h12v4H48zM48 30h12v4H48zM48 40h12v4H48z" fill="currentColor" opacity=".7"/>'+end;if(type==='robot')return start+'<path d="M28 0h8v8h-8zM16 12h32v8h8v32h-8v8H16v-8H8V20h8z" fill="currentColor"/><path d="M20 28h8v12h-8zM36 28h8v12h-8zM24 48h16v4H24z" fill="#101821"/><path d="M0 28h4v16H0zM60 28h4v16h-4z" fill="currentColor"/>'+end;return start+'<path d="M4 12h8v8h8v-8h8v20h8V12h8v8h8v-8h8v48H4zM24 0h16v8H24zM28 8h8v20h-8z" fill="currentColor"/><path d="M24 44h16v16H24zM12 32h8v8h-8zM44 32h8v8h-8z" fill="#101821"/>'+end;}
-const landscape=`<svg class="hero-art" viewBox="0 0 420 250" role="img" aria-label="별빛 아래 세 개의 픽셀 학습 세계" shape-rendering="crispEdges"><path d="M16 220h390" stroke="#2b3e4c"/><path d="M40 56h4v4h-4zM100 28h4v4h-4zM186 53h4v4h-4zM354 30h4v4h-4zM388 100h4v4h-4zM310 66h4v4h-4z" fill="#b1c8d0"/><path d="M326 10h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#c4f579"/><path d="M34 180h104v16H34zM42 196h88v16H42zM58 212h56v12H58z" fill="#2a4642"/><path d="M34 176h104v8H34z" fill="#c4f579"/><path d="M62 112h48v8h8v48h-8v8H62v-8h-8v-48h8z" fill="#7da96b"/><path d="M54 132h64v8H54zM54 152h64v8H54z" fill="#2b5243"/><path d="M66 116h40v8H66z" fill="#d4f7a3"/><path d="M144 148h124v20H144zM152 168h108v20H152zM168 188h76v16h-76z" fill="#39334f"/><path d="M144 144h124v8H144z" fill="#baa5ff"/><path d="M172 84h12V64h12V40h20v24h12v20h12v60h-68z" fill="#8b78b7"/><path d="M196 44h12v20h-12zM184 96h12v16h-12zM216 96h12v16h-12zM196 124h16v20h-16z" fill="#29263e"/><path d="M194 28h24v8h-24z" fill="#dfcaff"/><path d="M274 194h120v16H274zM282 210h104v16H282zM306 226h56v16h-56z" fill="#293f58"/><path d="M274 190h120v8H274z" fill="#8fb9ff"/><path d="M290 120h12v12h12v-12h12v28h16v-28h12v12h12v-12h12v70h-88zM320 100h28v12h-28z" fill="#7394c2"/><path d="M326 160h16v30h-16zM298 148h12v12h-12zM358 148h12v12h-12z" fill="#293f58"/><path d="M138 192h8v4h-8zM148 188h8v4h-8zM158 184h8v4h-8zM250 176h8v4h-8zM260 180h8v4h-8zM270 184h8v4h-8z" fill="#7f929d"/></svg>`;
-function home(){stopTimer();view='home';color();const pct=data.solved.length?Math.round(data.solved.length/bank.length*100):0;render(`<section class="hero"><div><div class="eyebrow">YOUR NEXT LEVEL STARTS HERE</div><h1>시험도 하나의<br><em>퀘스트니까.</em></h1><p>네 개의 세계, 쌓여가는 지식.<br>오늘의 모험을 시작해 보세요.</p><span class="hero-tag">2026 FALL · v1.3 · 강의자료 기반 학습 게임</span></div>${landscape}</section>${learningBanner()}<div class="stats-strip"><div><small>누적 경험치</small><b>${data.xp}<span>XP</span></b></div><div><small>정복한 문제</small><b>${data.solved.length}<span>/ ${bank.length}</span></b></div><div><small>나의 탐험 진행도</small><b>${pct}<span>%</span></b></div></div>${session?`<div class="resume"><div><strong>진행 중인 모험이 있어요</strong><small>${esc(subjects[session.subject]?.name||'전체 과목')} · ${session.index+1}/${session.queue.length}문제</small></div><button class="primary" data-action="resume">이어하기 →</button></div>`:''}<div class="section-label"><h2>어느 세계로 떠나볼까요?</h2><span>SELECT YOUR WORLD</span></div><div class="worlds">${Object.entries(subjects).map(([id,s])=>{const qs=bank.filter(q=>q.subject===id),done=qs.filter(q=>data.solved.includes(q.id)).length;return `<button class="world-card" style="--accent:${s.color}" data-subject="${id}"><div class="world-top"><span>WORLD ${s.world}</span><span>${qs.length} QUESTIONS</span></div>${icon(s.icon)}<h3>${s.name}</h3><p>${s.desc}</p><div class="mini-bar"><i style="width:${done/qs.length*100}%"></i></div><div class="card-foot"><span>정복 ${done} / ${qs.length} · ${new Set(qs.map(q=>q.chapter)).size}개 챕터</span><span class="arrow">↗</span></div></button>`;}).join('')}</div><div class="quick-links"><button class="quick" data-action="wrong"><span>↻</span><span><strong>오답 도감</strong><small>놓친 ${Object.keys(data.wrong).length}문제, 다시 도전</small></span><span class="arrow">→</span></button><button class="quick" data-action="records"><span>⚑</span><span><strong>나의 모험 기록</strong><small>점수와 챕터별 성과 확인</small></span><span class="arrow">→</span></button></div><details class="notice"><summary>학습 범위와 출처 안내</summary><p>제공된 강의자료를 바탕으로 직접 구성한 연습문제입니다. 실제 시험 문항이나 전체 출제 범위를 보장하지 않습니다. 정답 해설에 원본 파일명과 PDF 페이지를 표시합니다. 원본 PDF는 공개하지 않습니다.</p><ul><li>데이터베이스: 제공 교안 1~105쪽의 개념·관계 모델·관계 대수·SQL</li><li>인공지능: 요청하신 Chapter 2~6 (추가 파일인 Chapter 7은 제외)</li><li>소프트웨어공학: 강의계획의 생명주기 개념, 개발의 오해, 방법론 1·2, 프로젝트 관리·계획 및 04·05 학습활동의 핵심 개념. 과제 안내의 제출 지시는 퀴즈 범위에서 제외했습니다.</li><li>반도체와 생성형 AI 디자인: 2~7주차 강의자료(AI 모델, 신경망·생성 모델, 트랜지스터와 무어의 법칙, 생성형 AI 핵심 개념, 이미지 생성 파라미터, 메모리 반도체). 1주차 오리엔테이션의 평가 방식과 강사 이력은 퀴즈 범위에서 제외했습니다.</li></ul><p>강의에서 제시한 체계에 맞춘 문제입니다. 판본별 프로세스 개수 등 혼동 가능성이 있는 수치는 출제하지 않았습니다.</p></details>`);}
-function setupPage(id){stopTimer();view='setup';setup={subject:id,chapter:'all',type:'mixed',count:10};drawSetup();}
-function pool(){return bank.filter(q=>q.subject===setup.subject&&(setup.chapter==='all'||q.chapter===setup.chapter)&&(setup.type==='mixed'||q.type===setup.type));}
-function drawSetup(){const s=subjects[setup.subject];color(setup.subject);const chapters=[...new Set(bank.filter(q=>q.subject===setup.subject).map(q=>q.chapter))];render(`<div class="page-heading"><button class="back" data-action="home">← 세계 선택</button><div class="eyebrow">WORLD ${s.world} · ${s.en}</div><h1>${s.name}</h1><p>나에게 맞는 범위와 속도로, 한 문제씩 정복해요.</p></div><div class="subject-learn-callout"><span><strong>아직 개념이 낯설다면?</strong><small>직접 조작하며 기초부터 배워요.</small></span><button class="secondary" data-learn-subject="${setup.subject}">개념 모험 →</button></div><div class="setup-grid"><section class="panel"><label class="field">탐험할 챕터<select id="chapter"><option value="all">모든 챕터</option>${chapters.map(c=>`<option ${setup.chapter===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label class="field">문제 유형<select id="question-type">${[['mixed','모두 섞기'],['mc','객관식'],['ox','OX'],['short','단답형 · 직접 채점']].map(([v,l])=>`<option value="${v}" ${setup.type===v?'selected':''}>${l}</option>`).join('')}</select></label><div class="field">이번 모험의 길이<div class="segmented">${[10,20,'all'].map(n=>`<button class="chip ${setup.count===n?'active':''}" data-count="${n}" aria-pressed="${setup.count===n}">${n==='all'?'전체':n+'문제'}</button>`).join('')}</div></div><p class="muted" style="margin-bottom:18px">선택 가능한 ${pool().length}문제 중 ${setup.count==='all'?pool().length:Math.min(setup.count,pool().length)}문제를 무작위로 출제해요.</p><button class="primary full" data-action="start" ${pool().length?'':'disabled'}>모험 시작하기 →</button><p class="muted" style="margin-top:14px">타이머 ${data.settings.timer?'ON':'OFF'} · 효과음 ${data.settings.sound?'ON':'OFF'} · 우측 상단 ⚙에서 변경</p></section><aside class="panel setup-info">${icon(s.icon)}<h2 style="font-size:18px;margin-bottom:15px">이 세계의 플레이 가이드</h2><ul class="info-list"><li><b>기본 10 XP</b> · 정답으로 경험치를 얻어요.</li><li><b>연속 정답 보너스</b> · 3콤보부터 +5 XP.</li><li><b>실수해도 괜찮아요</b> · 해설을 읽고 다시 배워요.</li><li><b>자동 저장</b> · 중간에 멈춰도 이어갈 수 있어요.</li></ul></aside></div>`);}
-async function ask(title,message){const d=$('#confirm-dialog');$('#confirm-title').textContent=title;$('#confirm-message').textContent=message;d.showModal();return new Promise(resolve=>{const done=v=>{d.close();$('#confirm-yes').onclick=null;$('#confirm-no').onclick=null;d.oncancel=null;resolve(v);};$('#confirm-yes').onclick=()=>done(true);$('#confirm-no').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false);};});}
-async function start(questions,subject,mode='study'){if(session&&!await ask('진행 중인 모험을 바꿀까요?','새 모험을 시작하면 현재 진행 중인 모험은 종료됩니다. 지금까지 얻은 경험치와 오답은 남습니다.'))return;const queue=makeQueue(questions,mode==='review'?'all':setup.count);if(!queue.length){toast('선택한 범위에 문제가 없어요.');return;}session={subject,mode,queue,index:0,responses:[],combo:0,maxCombo:0,xp:0,startedAt:Date.now(),timer:data.settings.timer,deadline:null,remaining:null,revealed:false,draft:''};save();quiz();}
-function current(){return bank.find(q=>q.id===session.queue[session.index].id);}
-function response(){return session.responses[session.index];}
-function source(q){return `<p class="source">출처 · ${esc(q.source)} · PDF ${q.page}쪽</p>`;}
-function quiz(){stopTimer();view='quiz';color(session.subject);const q=current(),r=response(),item=session.queue[session.index],revealed=session.revealed;render(`<div class="quiz-head"><button class="back" data-action="leave">← 잠시 쉬기</button><span class="quiz-meta">${esc(subjects[q.subject].name)} · ${session.index+1} / ${session.queue.length}</span><div class="quiz-stats"><span>+${session.xp} XP</span><span class="combo">${session.combo} COMBO</span></div></div><div class="progress" role="progressbar" aria-label="문제 진행도" aria-valuemin="0" aria-valuemax="${session.queue.length}" aria-valuenow="${session.index}"><i style="width:${session.index/session.queue.length*100}%"></i></div><div class="battle"><div class="avatar"><div class="slime" aria-hidden="true"></div><div><p>${r?(r.correct?'멋진 한 걸음이에요!':'해설에서 힌트를 찾아봐요.'):revealed?'내 답과 예시를 비교해 보세요.':'천천히 생각해도 괜찮아요.'}</p><small>${session.mode==='review'?'오답 재도전':'지식 탐험 중'} · 정답마다 경험치 획득</small></div></div><div id="time" class="time" aria-label="남은 시간">${session.timer?'--':'∞'}</div></div><section class="panel q-panel"><div class="badges"><span class="badge">${esc(q.chapter)}</span><span class="badge">${{mc:'객관식',ox:'OX',short:'단답형 · 직접 채점'}[q.type]}</span></div><h1>${esc(q.question)}</h1>${q.type==='short'?`<label class="muted" for="short-answer">생각한 답을 적어 보세요 (선택)</label><input id="short-answer" class="short-input" autocomplete="off" placeholder="여기에 답을 입력하세요" value="${esc(session.draft)}" ${revealed||r?'disabled':''}>${!revealed&&!r?'<button class="secondary full" data-action="reveal">예시 답안 확인</button>':''}`:`<div class="options ${q.type==='ox'?'ox':''}">${item.options.map((o,i)=>`<button class="option ${r?(o===q.answer?'correct':r.selected===o?'wrong':''):''}" data-option="${i}" ${r?'disabled':''}>${q.type==='mc'?`<span class="number">${i+1}</span>`:''}<span>${esc(o)}</span>${r&&o===q.answer?' <span aria-label="정답">✓</span>':''}${r&&r.selected===o&&!r.correct?' <span aria-label="오답">✕</span>':''}</button>`).join('')}</div>`}${r||revealed?`<div class="feedback ${r&&!r.correct?'bad':''}" role="status"><h2>${r?(r.timedOut?'시간이 다 됐어요':r.correct?'정답이에요!':'다음엔 맞힐 수 있어요'):'예시 답안을 확인해 보세요'}</h2><p class="answer">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.explanation)}</p>${q.type==='short'&&!r?`<p class="muted">${normalize(session.draft)&&q.aliases.some(a=>normalize(a)===normalize(session.draft))?'입력한 답이 예시와 일치해요.':'핵심 의미가 맞는지 확인한 후 직접 채점해 주세요.'}</p><div class="self-actions"><button class="secondary" data-self="wrong">다시 공부할래요</button><button class="primary" data-self="correct">맞혔어요</button></div>`:''}${source(q)}</div>`:''}${r?`<div class="next-wrap"><button class="primary full" data-action="next">${session.index===session.queue.length-1?'모험 결과 보기':'다음 문제 →'}</button></div>`:''}</section><p class="notice">정답과 해설을 확인한 뒤 다음 문제로 이동합니다. 키보드: 1~4 / O·X / Enter</p>`);if(!r&&!revealed)runTimer();}
-function runTimer(){if(!session.timer)return;const q=current();if(!session.deadline){session.deadline=Date.now()+(session.remaining??({mc:30,ox:20,short:45}[q.type]*1000));session.remaining=null;save();}const update=()=>{if(view!=='quiz'||response()||session.revealed){stopTimer();return;}const left=Math.max(0,Math.ceil((session.deadline-Date.now())/1000));$('#time').textContent=`${left}s`;$('#time').classList.toggle('warning',left<=5);if(left===0)answer(false,null,true);};update();if(!response())tick=setInterval(update,200);}
-function answer(correct,selected=null,timedOut=false){if(!session||response())return;stopTimer();const q=current();session.combo=correct?session.combo+1:0;session.maxCombo=Math.max(session.maxCombo,session.combo);const xp=correct?10+(session.combo>=3?5:0):0;session.xp+=xp;data.xp+=xp;session.responses.push({id:q.id,correct,selected:timedOut?'시간 초과':selected??session.draft,timedOut});if(correct){if(!data.solved.includes(q.id))data.solved.push(q.id);delete data.wrong[q.id];}else{data.wrong[q.id]={selected:timedOut?'시간 초과':selected??session.draft,at:Date.now()};}session.deadline=null;session.remaining=null;session.revealed=true;save();sound(correct);quiz();}
-function reveal(){if(current().type!=='short'||response()||session.revealed)return;stopTimer();session.draft=$('#short-answer').value;session.revealed=true;session.deadline=null;save();quiz();}
-function next(){if(!response())return;if(session.index===session.queue.length-1){finish();return;}session.index++;session.revealed=false;session.draft='';session.deadline=null;session.remaining=null;save();quiz();}
-function finish(){stopTimer();const finished={id:session.startedAt,subject:session.subject,mode:session.mode,responses:session.responses,xp:session.xp,maxCombo:session.maxCombo,total:session.queue.length,at:Date.now()};data.records.unshift(finished);data.records=data.records.slice(0,50);session=null;save();result(finished);}
-function result(record){view='result';color(record.subject);const n=record.responses.filter(r=>r.correct).length,score=Math.round(n/record.total*100),missed=record.responses.filter(r=>!r.correct).map(r=>bank.find(q=>q.id===r.id));const chapters=[...new Set(record.responses.map(r=>bank.find(q=>q.id===r.id)?.chapter))];render(`<div class="page-heading"><button class="back" data-action="home">← 세계 선택</button></div><section class="panel result"><div class="eyebrow" style="justify-content:center;margin-bottom:22px">QUEST COMPLETED</div><div class="slime" aria-hidden="true"></div><h1>${score>=90?'이 세계의 지식 마스터!':score>=60?'한 단계 더 성장했어요!':'배움이 쌓이는 중이에요!'}</h1><p class="muted">${esc(subjects[record.subject]?.name||'전체 과목')} · ${record.total}문제의 모험</p><div class="score">${score}<small> / 100</small></div><p>정답 ${n}개 · 오답 ${record.total-n}개</p><p class="muted">+${record.xp} XP 획득 · 최고 ${record.maxCombo}콤보</p><div class="chapter-result">${chapters.map(c=>{const rs=record.responses.filter(r=>bank.find(q=>q.id===r.id)?.chapter===c),ok=rs.filter(r=>r.correct).length;return `<p><span>${esc(c)}</span><span>${ok}/${rs.length}</span></p><div class="mini-bar"><i style="width:${ok/rs.length*100}%"></i></div>`;}).join('')}</div><div class="actions">${missed.length?`<button class="primary" data-retry-record="${record.id}">이번 오답 재도전 (${missed.length})</button>`:''}<button class="secondary" data-action="home">다른 세계로</button></div></section>${missed.length?`<div class="section-label" style="margin-top:30px"><h2>이번 모험의 오답</h2></div>${reviewHTML(record.responses.filter(r=>!r.correct))}`:''}`);}
-function reviewHTML(entries){return entries.map(entry=>{const q=bank.find(q=>q.id===entry.id);return q?`<details class="review-item"><summary>${esc(q.question)}</summary><div class="review-body"><p class="muted">${esc(subjects[q.subject].name)} · ${esc(q.chapter)}</p><p>내 답 · ${esc(entry.selected||'답안 없음')}</p><p style="color:var(--accent)">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.explanation)}</p>${source(q)}</div></details>`:'';}).join('');}
-function wrongPage(subject='all'){stopTimer();view='wrong';color(subject);const entries=Object.entries(data.wrong).filter(([id])=>subject==='all'||bank.find(q=>q.id===id)?.subject===subject).map(([id,v])=>({id,...v}));render(`<div class="page-heading"><button class="back" data-action="home">← 세계 선택</button><h1>오답 도감 <span style="color:var(--accent)">${entries.length}</span></h1><p>한 번 놓친 문제도, 다시 만나면 내 지식이 됩니다.</p></div><label class="field">과목<select id="wrong-subject"><option value="all">모든 과목</option>${Object.entries(subjects).map(([id,s])=>`<option value="${id}" ${subject===id?'selected':''}>${s.name}</option>`).join('')}</select></label>${entries.length?`<button class="primary full" style="margin-bottom:24px" data-review-subject="${subject}">이 오답들로 다시 도전 →</button>${reviewHTML(entries)}`:'<div class="panel empty"><h2>아직 모인 오답이 없어요.</h2><p>문제를 풀다가 놓친 개념을 이곳에 모아드려요.</p></div>'}`);}
-function recordsPage(){stopTimer();view='records';color();render(`<div class="page-heading"><button class="back" data-action="home">← 세계 선택</button><h1>나의 모험 기록</h1><p>최근 50번의 완료한 모험을 저장합니다.</p></div><div class="panel">${data.records.length?data.records.map(r=>`<div class="record-row"><div><strong>${esc(subjects[r.subject]?.name||'전체 과목')}</strong><small>${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.total}문제 · ${r.mode==='review'?'오답 재도전':'지식 탐험'}</small></div><div><b>${Math.round(r.responses.filter(x=>x.correct).length/r.total*100)}점</b><button class="back" data-record="${r.id}" style="display:block">상세 보기 →</button></div></div>`).join(''):'<div class="empty"><h2>첫 모험을 기다리고 있어요.</h2><p>문제를 끝까지 풀면 성과가 여기에 남습니다.</p></div>'}</div>`);}
-function pause(){if(session?.deadline){session.remaining=Math.max(0,session.deadline-Date.now());session.deadline=null;save();}stopTimer();}
-async function action(a){if(a==='home'){pause();home();}if(a==='learn')learning.catalog();if(a==='start')await start(pool(),setup.subject);if(a==='resume'){quiz();}if(a==='wrong')wrongPage();if(a==='records')recordsPage();if(a==='leave'){pause();home();}if(a==='reveal')reveal();if(a==='next')next();}
-function learningBanner(){
-  const completed=LESSONS.filter(l=>data.lessons?.[l.id]?.completed).length;
-  const last=LESSONS.find(l=>l.id===data.activeLesson);
-  return `<section class="learn-banner"><div><span class="eyebrow">NEW · LEARN BY DOING</span><h2>처음엔, 개념을 가지고 놀아요.</h2><p>표를 바꾸고, 별을 묶고, 개발 공장을 가동하고, 노이즈에서 별을 피워 보세요.</p><small>소프트웨어공학 10클래스 · 반도체와 생성형 AI 4스테이지 · 전체 ${LESSONS.length}개 · ${completed}/${LESSONS.length} 완료</small></div><div><button class="primary" data-action="learn">개념 모험 시작 →</button>${last?`<button class="back" data-lab="${last.id}">${last.title} 이어서 실험 →</button>`:''}</div></section>`;
+import { shuffle, normalize, makeQueue, gradeChoice } from './engine.js';
+import { BANK, CHAPTER_LIST } from './bank.js';
+import { makeDifferentVariant } from './variants.js';
+import { SUMMARY, CARDS, CHEAT, METHOD, EXAM } from './study.js';
+
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const KEY = 'ai-final-quest-v1';
+const ACCENT = '#baa5ff';
+const bank = BANK;
+const byId = id => bank.find(q => q.id === id);
+
+const fresh = () => ({ version: 1, xp: 0, solved: [], wrong: {}, records: [], cards: {}, settings: { timer: false, sound: false }, session: null });
+let data = fresh(), session = null, tick = null, view = 'home', storageFailed = false, audioCtx;
+let setup = { chapter: 'all', type: 'mixed', count: 10 };
+let fc = { ch: 'all', deck: 'all', i: 0, flipped: false };
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved?.version === 1) {
+    data = { ...fresh(), ...saved };
+    data.settings = { ...fresh().settings, ...saved.settings };
+    if (!Array.isArray(data.solved) || !Array.isArray(data.records) || typeof data.wrong !== 'object' || !data.wrong) data = fresh();
+    if (!data.cards || typeof data.cards !== 'object') data.cards = {};
+  }
+} catch { storageFailed = true; }
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function save() {
+  data.session = session;
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { storageFailed = true; }
+  $('#level').textContent = `LV. ${String(Math.floor(data.xp / 100) + 1).padStart(2, '0')}`;
+  $('#storage-warning').textContent = storageFailed ? '현재 브라우저에서 저장이 제한되어 있습니다. 기록 내보내기를 이용해 주세요.' : '';
 }
-const learning=createLearning({host:main,read:()=>data,save,render,subjects,esc,notify:toast,sound,
-  onOpen:id=>{pause();view='learning';color(id);},onHome:home,onQuiz:setupPage});
-main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.action)await action(b.dataset.action);if(b.dataset.subject)setupPage(b.dataset.subject);if(b.dataset.count){setup.count=b.dataset.count==='all'?'all':Number(b.dataset.count);drawSetup();}if(b.dataset.option!==undefined&&view==='quiz'){const selected=session.queue[session.index].options[Number(b.dataset.option)];answer(gradeChoice(current(),selected),selected);}if(b.dataset.self&&session.revealed&&!response())answer(b.dataset.self==='correct');if(b.dataset.record){const r=data.records.find(r=>String(r.id)===b.dataset.record);if(r)result(r);}if(b.dataset.retryRecord){const r=data.records.find(r=>String(r.id)===b.dataset.retryRecord);await start(r.responses.filter(x=>!x.correct).map(x=>bank.find(q=>q.id===x.id)),r.subject,'review');}if(b.dataset.reviewSubject){const s=b.dataset.reviewSubject;await start(bank.filter(q=>data.wrong[q.id]&&(s==='all'||q.subject===s)),s,'review');}});
-main.addEventListener('change',e=>{if(e.target.id==='chapter'){setup.chapter=e.target.value;drawSetup();}if(e.target.id==='question-type'){setup.type=e.target.value;drawSetup();}if(e.target.id==='wrong-subject')wrongPage(e.target.value);});
-main.addEventListener('input',e=>{if(e.target.id==='short-answer'){session.draft=e.target.value;save();}});
-$('.brand').addEventListener('click',e=>{e.preventDefault();pause();home();});
-$('#settings-open').onclick=()=>{if(view==='quiz')pause();$('#timer-setting').checked=data.settings.timer;$('#sound-setting').checked=data.settings.sound;$('#settings').showModal();};
-$('#timer-setting').onchange=e=>{data.settings.timer=e.target.checked;save();toast('타이머 설정은 다음 모험부터 적용됩니다.');};
-$('#sound-setting').onchange=e=>{data.settings.sound=e.target.checked;save();sound(true);};
-$('#settings').addEventListener('close',()=>{if(view==='setup')drawSetup();if(view==='quiz'&&!response()&&!session.revealed)runTimer();});
-$('#reset').onclick=async()=>{$('#settings').close();if(await ask('학습 기록을 초기화할까요?','이 기기의 경험치, 개념 모험 진행, 오답, 모험 기록과 진행 중인 모험을 모두 지웁니다. 되돌릴 수 없습니다.')){stopTimer();data=fresh();session=null;save();home();toast('학습 기록을 초기화했습니다.');}};
-$('#export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='midterm-quest-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('학습 기록을 파일로 내보냈습니다.');};
-document.addEventListener('keydown',e=>{if(e.repeat||document.querySelector('dialog[open]')||view!=='quiz'||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.matches('input,textarea,select')){if(e.key==='Enter'&&e.target.id==='short-answer'){e.preventDefault();reveal();}return;}if(e.target.closest('button')&&(e.key==='Enter'||e.key===' '))return;if(response()){if(e.key==='Enter'){e.preventDefault();next();}return;}if(current().type==='short'){if(e.key==='Enter'&&!session.revealed){e.preventDefault();reveal();}return;}let i=/^[1-4]$/.test(e.key)?Number(e.key)-1:-1;if(current().type==='ox'){if(e.key.toLowerCase()==='o')i=0;if(e.key.toLowerCase()==='x')i=1;}const opts=session.queue[session.index].options;if(i>=0&&i<opts.length){e.preventDefault();answer(gradeChoice(current(),opts[i]),opts[i]);}});
-window.addEventListener('pagehide',()=>{if(session)save();});
-try{const res=await fetch(new URL('./assets/questions.json',import.meta.url));if(!res.ok)throw new Error('문제 파일을 불러오지 못했습니다.');bank=await res.json();const valid=new Set(bank.map(q=>q.id));data.solved=data.solved.filter(id=>valid.has(id));data.wrong=Object.fromEntries(Object.entries(data.wrong).filter(([id])=>valid.has(id)));session=data.session;if(session&&(!session.queue?.length||session.index>=session.queue.length||session.queue.some(q=>!valid.has(q.id))))session=null;save();home();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){render('<div class="empty"><h1>모험을 준비하지 못했어요.</h1><p>연결 상태를 확인한 후 새로고침해 주세요.</p><button class="secondary" onclick="location.reload()">다시 불러오기</button></div>');console.error(e);}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2800);
+}
+function stopTimer() { clearInterval(tick); tick = null; }
+function render(html) { main.innerHTML = html; window.scrollTo({ top: 0, behavior: 'auto' }); main.focus({ preventScroll: true }); }
+function sound(ok) {
+  if (!data.settings.sound) return;
+  try {
+    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    [ok ? 523 : 220, ok ? 784 : 164].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * .09;
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .13);
+    });
+  } catch { /* 소리 실패는 무시 */ }
+}
+async function ask(title, message) {
+  const d = $('#confirm-dialog');
+  $('#confirm-title').textContent = title; $('#confirm-message').textContent = message;
+  d.showModal();
+  return new Promise(resolve => {
+    const done = v => { d.close(); $('#confirm-yes').onclick = null; $('#confirm-no').onclick = null; d.oncancel = null; resolve(v); };
+    $('#confirm-yes').onclick = () => done(true);
+    $('#confirm-no').onclick = () => done(false);
+    d.oncancel = e => { e.preventDefault(); done(false); };
+  });
+}
+
+// ───────── 문제 / 세션 도우미 ─────────
+const TYPE_LABEL = { mc: '객관식', ox: 'OX', short: '단답형 · 직접 채점' };
+const merged = (q, v) => (v ? { ...q, ...v } : q);
+const qOf = entry => { const q = byId(entry.id); return q ? merged(q, entry.v) : null; };
+const current = () => { const item = session.queue[session.index]; return merged(byId(item.id), item.v); };
+const response = () => session.responses[session.index];
+const source = q => `<p class="source">출처 · ${esc(q.source)}${q.gen ? ' · 계산형(응용 가능)' : ''}</p>`;
+function poolQs() {
+  return bank.filter(q =>
+    (setup.chapter === 'all' || String(q.ch) === setup.chapter) &&
+    (setup.type === 'mixed' || (setup.type === 'calc' ? !!q.gen : q.type === setup.type)));
+}
+function buildVariantQueue(questions) {
+  return shuffle(questions).map(q => {
+    if (!q.gen) return { id: q.id, options: q.type === 'mc' ? shuffle(q.options) : [...q.options], variant: false };
+    const v = makeDifferentVariant(q.gen, q.question);
+    return { id: q.id, options: shuffle(v.options), v: { question: v.question, answer: v.answer, options: v.options, explanation: v.explanation }, variant: true };
+  });
+}
+async function start(questions, mode = 'study') {
+  if (session && !await ask('진행 중인 문제 풀이를 바꿀까요?', '새로 시작하면 현재 진행 중인 풀이는 종료됩니다. 얻은 경험치와 오답은 남습니다.')) return;
+  const queue = mode === 'variant' ? buildVariantQueue(questions) : makeQueue(questions, setup.count);
+  if (!queue.length) { toast('선택한 범위에 문제가 없어요.'); return; }
+  session = { mode, queue, index: 0, responses: [], combo: 0, maxCombo: 0, xp: 0, startedAt: Date.now(), timer: data.settings.timer, deadline: null, remaining: null, revealed: false, draft: '' };
+  save(); quiz();
+}
+function nav(fn) { stopTimer(); pause(); fn(); }
+function pause() {
+  if (session?.deadline) { session.remaining = Math.max(0, session.deadline - Date.now()); session.deadline = null; save(); }
+  stopTimer();
+}
+
+// ───────── 홈 ─────────
+function dday() {
+  const diff = new Date(EXAM.at) - new Date();
+  if (diff < -3600e3 * 3) return '시험 종료';
+  const d = Math.ceil(diff / 864e5);
+  return d <= 0 ? 'D-DAY' : `D-${d}`;
+}
+const MENU = [
+  ['bank', '문제은행', 'QUESTION BANK', '◈', () => `${bank.length}문제 · 객관식/OX/단답 · 해설 포함 · 계산형 ${bank.filter(q => q.gen).length}유형`],
+  ['summary', '챕터 요약', 'CHAPTER NOTES', '▤', () => 'Ch.7~16 핵심 개념·공식·시험 함정 정리'],
+  ['cards', '플래시카드', 'FLASHCARDS', '❖', () => `${CARDS.length}장 · 헷갈린 카드만 모아 복습`],
+  ['cheat', '시험 직전 치트시트', 'CHEAT SHEET', '✦', () => '챕터별 공식 한 장 요약 · 시험 당일용'],
+  ['method', '학습 방법', 'STUDY PLAN', '⚑', () => '12/15까지 일정 · 공부 사이클 · 과제 안내']
+];
+function home() {
+  stopTimer(); view = 'home';
+  const pct = Math.round(data.solved.length / bank.length * 100);
+  const wrongN = Object.keys(data.wrong).length;
+  render(`<section class="hero solo"><div><div class="eyebrow">AI FINAL EXAM · ${esc(EXAM.label)}</div><h1>인공지능 기말,<br><em>${dday()}</em></h1><p>${esc(EXAM.scope)}<br>요약 → 카드 → 문제 → 오답 응용, 이 순서로 가요.</p></div></section>
+<div class="stats-strip"><div><small>누적 경험치</small><b>${data.xp}<span>XP</span></b></div><div><small>정복한 문제</small><b>${data.solved.length}<span>/ ${bank.length}</span></b></div><div><small>진행도</small><b>${pct}<span>%</span></b></div></div>
+${session ? `<div class="resume"><div><strong>진행 중인 풀이가 있어요</strong><small>${session.mode === 'variant' ? '응용 재도전' : '문제은행'} · ${session.index + 1}/${session.queue.length}문제</small></div><button class="primary" data-action="resume">이어하기 →</button></div>` : ''}
+<div class="section-label"><h2>무엇부터 할까요?</h2><span>MENU</span></div>
+<div class="worlds">${MENU.map(([id, name, en, glyph, desc]) => `<button class="world-card" style="--accent:${ACCENT}" data-go="${id}"><div class="world-top"><span>${en}</span></div><div class="pixel-icon glyph" aria-hidden="true">${glyph}</div><h3>${name}</h3><p>${desc()}</p><div class="card-foot"><span></span><span class="arrow">↗</span></div></button>`).join('')}</div>
+<div class="quick-links"><button class="quick" data-action="wrong"><span>↻</span><span><strong>오답 도감 · 응용 재도전</strong><small>놓친 ${wrongN}문제 · 숫자만 바꿔 다시</small></span><span class="arrow">→</span></button><button class="quick" data-action="records"><span>⚑</span><span><strong>나의 풀이 기록</strong><small>점수와 챕터별 성과</small></span><span class="arrow">→</span></button></div>
+<details class="notice"><summary>출처와 범위 안내</summary><p>강의자료(Chapter 7, 8, 10~16)를 바탕으로 직접 구성한 연습문제입니다. 실제 시험 문항·범위를 보장하지 않습니다. Chapter 17은 수업 후 추가 예정입니다. 저장 기록은 이 기기의 브라우저에만 남습니다.</p></details>`);
+}
+
+// ───────── 문제은행 ─────────
+function setupPage() {
+  stopTimer(); view = 'setup';
+  const n = poolQs().length;
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><div class="eyebrow">QUESTION BANK</div><h1>문제은행</h1><p>범위와 유형을 골라 한 문제씩 풀어요. 정답을 누르면 해설이 바로 나와요.</p></div>
+<div class="setup-grid"><section class="panel">
+<label class="field">챕터<select id="chapter"><option value="all">전체 챕터 (${bank.length}문제)</option>${CHAPTER_LIST.map(c => `<option value="${c.ch}" ${setup.chapter === String(c.ch) ? 'selected' : ''}>${esc(c.name)} (${bank.filter(q => q.ch === c.ch).length})</option>`).join('')}</select></label>
+<label class="field">문제 유형<select id="question-type">${[['mixed', '모두 섞기'], ['calc', '계산형만 (응용 가능)'], ['mc', '객관식'], ['ox', 'OX'], ['short', '단답형 · 직접 채점']].map(([v, l]) => `<option value="${v}" ${setup.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+<div class="field">문제 수<div class="segmented">${[10, 20, 50, 'all'].map(c => `<button class="chip ${setup.count === c ? 'active' : ''}" data-count="${c}" aria-pressed="${setup.count === c}">${c === 'all' ? '전체' : c + '문제'}</button>`).join('')}</div></div>
+<p class="muted" style="margin-bottom:18px">선택 가능한 ${n}문제 중 ${setup.count === 'all' ? n : Math.min(setup.count, n)}문제를 무작위로 출제해요.</p>
+<button class="primary full" data-action="start" ${n ? '' : 'disabled'}>풀기 시작 →</button>
+<p class="muted" style="margin-top:14px">타이머 ${data.settings.timer ? 'ON' : 'OFF'} · 효과음 ${data.settings.sound ? 'ON' : 'OFF'} · 우측 상단 ⚙에서 변경</p></section>
+<aside class="panel setup-info"><h2 style="font-size:18px;margin-bottom:15px">풀이 가이드</h2><ul class="info-list"><li><b>정답 +10 XP</b> · 3연속부터 +5 보너스</li><li><b>해설 바로 확인</b> · 정답/오답 모두 설명이 나와요</li><li><b>오답 도감</b> · 틀린 문제는 모이고, 숫자만 바꿔 다시 풀 수 있어요</li><li><b>자동 저장</b> · 중간에 멈춰도 이어갈 수 있어요</li></ul></aside></div>`);
+}
+function quiz() {
+  stopTimer(); view = 'quiz';
+  const q = current(), r = response(), item = session.queue[session.index], revealed = session.revealed;
+  const isVar = !!item.v;
+  render(`<div class="quiz-head"><button class="back" data-action="leave">← 잠시 쉬기</button><span class="quiz-meta">${session.index + 1} / ${session.queue.length}</span><div class="quiz-stats"><span>+${session.xp} XP</span><span class="combo">${session.combo} COMBO</span></div></div>
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${session.queue.length}" aria-valuenow="${session.index}"><i style="width:${session.index / session.queue.length * 100}%"></i></div>
+<div class="battle"><div class="avatar"><div class="slime" aria-hidden="true"></div><div><p>${r ? (r.correct ? '좋아요, 정확해요!' : '해설에서 힌트를 찾아봐요.') : revealed ? '내 답과 예시를 비교해 보세요.' : '천천히 생각해도 괜찮아요.'}</p><small>${session.mode === 'variant' ? '오답 응용 재도전' : '문제은행'}</small></div></div><div id="time" class="time">${session.timer ? '--' : '∞'}</div></div>
+<section class="panel q-panel"><div class="badges"><span class="badge">${esc(q.chapter)}</span><span class="badge">${TYPE_LABEL[q.type]}</span>${isVar ? '<span class="badge variant">숫자 변형</span>' : ''}${session.mode === 'variant' && !isVar ? '<span class="badge">개념 문제 · 그대로 재출제</span>' : ''}</div>
+<h1>${esc(q.question)}</h1>
+${q.type === 'short'
+    ? `<label class="muted" for="short-answer">생각한 답을 적어 보세요 (선택)</label><input id="short-answer" class="short-input" autocomplete="off" placeholder="여기에 답을 입력하세요" value="${esc(session.draft)}" ${revealed || r ? 'disabled' : ''}>${!revealed && !r ? '<button class="secondary full" data-action="reveal">예시 답안 확인</button>' : ''}`
+    : `<div class="options ${q.type === 'ox' ? 'ox' : ''}">${item.options.map((o, i) => `<button class="option ${r ? (o === q.answer ? 'correct' : r.selected === o ? 'wrong' : '') : ''}" data-option="${i}" ${r ? 'disabled' : ''}>${q.type === 'mc' ? `<span class="number">${i + 1}</span>` : ''}<span>${esc(o)}</span>${r && o === q.answer ? ' <span aria-label="정답">✓</span>' : ''}${r && r.selected === o && !r.correct ? ' <span aria-label="오답">✕</span>' : ''}</button>`).join('')}</div>`}
+${r || revealed ? `<div class="feedback ${r && !r.correct ? 'bad' : ''}" role="status"><h2>${r ? (r.timedOut ? '시간이 다 됐어요' : r.correct ? '정답이에요!' : '아쉬워요, 해설을 읽어 봐요') : '예시 답안을 확인해 보세요'}</h2><p class="answer">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.explanation)}</p>${q.type === 'short' && !r ? `<p class="muted">${normalize(session.draft) && q.aliases.some(a => normalize(a) === normalize(session.draft)) ? '입력한 답이 예시와 일치해요.' : '핵심 의미가 맞는지 확인한 후 직접 채점해 주세요.'}</p><div class="self-actions"><button class="secondary" data-self="wrong">다시 공부할래요</button><button class="primary" data-self="correct">맞혔어요</button></div>` : ''}${source(q)}</div>` : ''}
+${r ? `<div class="next-wrap"><button class="primary full" data-action="next">${session.index === session.queue.length - 1 ? '결과 보기' : '다음 문제 →'}</button></div>` : ''}</section>
+<p class="notice">키보드: 1~4 / O·X / Enter</p>`);
+  if (!r && !revealed) runTimer();
+}
+function runTimer() {
+  if (!session.timer) return;
+  const q = current();
+  if (!session.deadline) { session.deadline = Date.now() + (session.remaining ?? ({ mc: 30, ox: 20, short: 45 }[q.type] * 1000)); session.remaining = null; save(); }
+  const update = () => {
+    if (view !== 'quiz' || response() || session.revealed) { stopTimer(); return; }
+    const left = Math.max(0, Math.ceil((session.deadline - Date.now()) / 1000));
+    $('#time').textContent = `${left}s`; $('#time').classList.toggle('warning', left <= 5);
+    if (left === 0) answer(false, null, true);
+  };
+  update();
+  if (!response()) tick = setInterval(update, 200);
+}
+function answer(correct, selected = null, timedOut = false) {
+  if (!session || response()) return;
+  stopTimer();
+  const item = session.queue[session.index], q = current();
+  session.combo = correct ? session.combo + 1 : 0;
+  session.maxCombo = Math.max(session.maxCombo, session.combo);
+  const xp = correct ? 10 + (session.combo >= 3 ? 5 : 0) : 0;
+  session.xp += xp; data.xp += xp;
+  const chosen = timedOut ? '시간 초과' : selected ?? session.draft;
+  session.responses.push({ id: q.id, correct, selected: chosen, timedOut, v: item.v });
+  if (correct) { if (!data.solved.includes(q.id)) data.solved.push(q.id); delete data.wrong[q.id]; }
+  else data.wrong[q.id] = { selected: chosen, at: Date.now() };
+  session.deadline = null; session.remaining = null; session.revealed = true;
+  save(); sound(correct); quiz();
+}
+function reveal() {
+  if (current().type !== 'short' || response() || session.revealed) return;
+  stopTimer();
+  session.draft = $('#short-answer').value; session.revealed = true; session.deadline = null;
+  save(); quiz();
+}
+function next() {
+  if (!response()) return;
+  if (session.index === session.queue.length - 1) { finish(); return; }
+  session.index++; session.revealed = false; session.draft = ''; session.deadline = null; session.remaining = null;
+  save(); quiz();
+}
+function finish() {
+  stopTimer();
+  const rec = { id: session.startedAt, mode: session.mode, responses: session.responses, xp: session.xp, maxCombo: session.maxCombo, total: session.queue.length, at: Date.now() };
+  data.records.unshift(rec); data.records = data.records.slice(0, 50);
+  session = null; save(); result(rec);
+}
+function reviewHTML(entries) {
+  return entries.map(entry => {
+    const q = qOf(entry);
+    return q ? `<details class="review-item"><summary>${esc(q.question.split('\n')[0])}</summary><div class="review-body"><p class="muted">${esc(q.chapter)}${entry.v ? ' · 숫자 변형' : ''}</p>${entry.selected !== undefined ? `<p>내 답 · ${esc(entry.selected || '답안 없음')}</p>` : ''}<p style="color:var(--accent)">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.explanation)}</p></div></details>` : '';
+  }).join('');
+}
+function result(rec) {
+  view = 'result';
+  const n = rec.responses.filter(r => r.correct).length, score = Math.round(n / rec.total * 100);
+  const missed = rec.responses.filter(r => !r.correct);
+  const chapters = [...new Set(rec.responses.map(r => byId(r.id)?.chapter))];
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button></div>
+<section class="panel result"><div class="eyebrow" style="justify-content:center;margin-bottom:22px">RESULT</div><div class="slime" aria-hidden="true"></div>
+<h1>${score >= 90 ? '거의 완벽해요!' : score >= 60 ? '한 단계 더 올랐어요!' : '틀린 곳이 곧 공부할 곳이에요'}</h1><p class="muted">${rec.mode === 'variant' ? '오답 응용 재도전' : '문제은행'} · ${rec.total}문제</p>
+<div class="score">${score}<small> / 100</small></div><p>정답 ${n}개 · 오답 ${rec.total - n}개</p><p class="muted">+${rec.xp} XP · 최고 ${rec.maxCombo}콤보</p>
+<div class="chapter-result">${chapters.map(c => { const rs = rec.responses.filter(r => byId(r.id)?.chapter === c), ok = rs.filter(r => r.correct).length; return `<p><span>${esc(c)}</span><span>${ok}/${rs.length}</span></p><div class="mini-bar"><i style="width:${ok / rs.length * 100}%"></i></div>`; }).join('')}</div>
+<div class="actions">${missed.length ? `<button class="primary" data-retry-record="${rec.id}">틀린 ${missed.length}문제 숫자 바꿔 다시</button>` : ''}<button class="secondary" data-action="home">홈으로</button></div></section>
+${missed.length ? `<div class="section-label" style="margin-top:30px"><h2>이번 오답</h2></div>${reviewHTML(missed)}` : ''}`);
+}
+function wrongPage() {
+  stopTimer(); view = 'wrong';
+  const ids = Object.keys(data.wrong).filter(id => byId(id));
+  const calcN = ids.filter(id => byId(id).gen).length;
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><h1>오답 도감 <span style="color:var(--accent)">${ids.length}</span></h1><p>틀린 계산 문제는 숫자만 바뀌어 나와요. 개념 문제는 그대로 다시 나와요.</p></div>
+${ids.length ? `<button class="primary full" style="margin-bottom:8px" data-action="variant">응용 재도전 시작 (${ids.length}문제 · 숫자 변형 ${calcN})</button><p class="muted" style="margin-bottom:22px">맞히면 도감에서 사라져요.</p>${reviewHTML(ids.map(id => ({ id, selected: data.wrong[id].selected })))}` : '<div class="panel empty"><h2>아직 모인 오답이 없어요.</h2><p>문제를 풀다 틀리면 여기에 모여요.</p></div>'}`);
+}
+function recordsPage() {
+  stopTimer(); view = 'records';
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><h1>나의 풀이 기록</h1><p>최근 50번의 풀이가 저장돼요.</p></div><div class="panel">${data.records.length ? data.records.map(r => `<div class="record-row"><div><strong>${r.mode === 'variant' ? '오답 응용 재도전' : '문제은행'}</strong><small>${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.total}문제</small></div><div><b>${Math.round(r.responses.filter(x => x.correct).length / r.total * 100)}점</b><button class="back" data-record="${r.id}" style="display:block">상세 보기 →</button></div></div>`).join('') : '<div class="empty"><h2>첫 풀이를 기다리고 있어요.</h2></div>'}</div>`);
+}
+
+// ───────── 요약 · 카드 · 치트시트 · 학습 방법 ─────────
+function summaryPage(open = null) {
+  stopTimer(); view = 'summary';
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><div class="eyebrow">CHAPTER NOTES</div><h1>챕터별 핵심 요약</h1><p>한 번 훑고 바로 카드·문제로 꺼내 보세요. “함정”은 시험에서 자주 틀리는 포인트예요.</p></div>
+${SUMMARY.map(s => `<details class="review-item sum" ${open === s.ch ? 'open' : ''}><summary>${esc(s.title)} <small>${esc(s.tag)}</small></summary><div class="review-body"><ul class="sum-points">${s.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul><div class="trap"><b>함정 체크</b><ul>${s.traps.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div><div class="actions"><button class="secondary" data-chapter-quiz="${s.ch}">이 챕터 문제 풀기</button><button class="secondary" data-chapter-cards="${s.ch}">이 챕터 카드</button></div></div></details>`).join('')}`);
+}
+function deck() {
+  return CARDS.filter(c => (fc.ch === 'all' || String(c.ch) === fc.ch) && (fc.deck === 'all' || (fc.deck === 'unsure' ? data.cards[c.id] === 'unsure' : !data.cards[c.id])));
+}
+function cardsPage() {
+  stopTimer(); view = 'cards';
+  const d = deck();
+  if (fc.i >= d.length) fc.i = Math.max(0, d.length - 1);
+  const c = d[fc.i];
+  const known = CARDS.filter(x => data.cards[x.id] === 'known').length, unsure = CARDS.filter(x => data.cards[x.id] === 'unsure').length;
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><div class="eyebrow">FLASHCARDS</div><h1>플래시카드</h1><p>외웠어요 ${known} · 헷갈려요 ${unsure} · 전체 ${CARDS.length}장</p></div>
+<details class="fc-details"><summary>챕터·묶음 선택</summary><div class="fc-filters"><label class="field">챕터<select id="fc-ch"><option value="all">전체</option>${CHAPTER_LIST.map(x => `<option value="${x.ch}" ${fc.ch === String(x.ch) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><label class="field">카드 묶음<select id="fc-deck">${[['all', '전체'], ['unsure', '헷갈려요만'], ['new', '아직 안 본 카드']].map(([v, l]) => `<option value="${v}" ${fc.deck === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div></details>
+${c ? `<p class="muted" style="text-align:center">${fc.i + 1} / ${d.length} · ${esc(byChapter(c.ch))}</p>
+<button class="flash ${fc.flipped ? 'flipped' : ''}" data-action="flip" aria-label="카드 뒤집기"><small>${fc.flipped ? '답' : '질문 · 눌러서 뒤집기'}</small><span>${esc(fc.flipped ? c.back : c.front)}</span></button>
+<div class="fc-actions"><button class="secondary" data-action="prev" ${fc.i === 0 ? 'disabled' : ''}>← 이전</button><button class="secondary" data-card="unsure">헷갈려요</button><button class="primary" data-card="known">알아요</button></div>`
+      : '<div class="panel empty"><h2>이 묶음에 카드가 없어요.</h2><p>다른 챕터나 묶음을 선택해 보세요.</p></div>'}
+<p style="text-align:center;margin-top:18px"><button class="back" data-action="reset-cards">카드 진행 초기화</button></p>`);
+}
+const byChapter = ch => CHAPTER_LIST.find(c => c.ch === ch)?.name || '';
+function cheatPage() {
+  stopTimer(); view = 'cheat';
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><div class="eyebrow">CHEAT SHEET</div><h1>시험 직전 치트시트</h1><p>공식과 핵심 문장만 모았어요. 시험 당일 아침에 한 번 훑으세요.</p></div>
+<div class="cheat">${CHEAT.map(s => `<section class="panel"><h2>${esc(s.title)}</h2><ul>${s.rows.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>`).join('')}</div>`);
+}
+function methodPage() {
+  stopTimer(); view = 'method';
+  render(`<div class="page-heading"><button class="back" data-action="home">← 홈</button><div class="eyebrow">STUDY PLAN</div><h1>학습 방법</h1><p>${esc(EXAM.label)} 기말고사까지의 공부 흐름이에요.</p></div>
+<section class="panel method"><h2>공부 원칙</h2>${METHOD.principles.map(([t, d]) => `<p><b>${esc(t)}</b><br><span class="muted">${esc(d)}</span></p>`).join('')}</section>
+<section class="panel method"><h2>한 챕터 사이클</h2><ul>${METHOD.cycle.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>
+<section class="panel method"><h2>일정 제안</h2><ul>${METHOD.plan.map(([d, t]) => `<li><b>${esc(d)}</b> · ${esc(t)}</li>`).join('')}</ul></section>
+<section class="panel method"><h2>시험·과제 메모</h2><ul>${METHOD.exam.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>`);
+}
+
+// ───────── 이벤트 ─────────
+async function action(a) {
+  if (a === 'home') nav(home);
+  if (a === 'start') await start(poolQs());
+  if (a === 'resume') quiz();
+  if (a === 'wrong') nav(wrongPage);
+  if (a === 'records') nav(recordsPage);
+  if (a === 'leave') nav(home);
+  if (a === 'reveal') reveal();
+  if (a === 'next') next();
+  if (a === 'variant') await start(Object.keys(data.wrong).map(byId).filter(Boolean), 'variant');
+  if (a === 'flip') { fc.flipped = !fc.flipped; cardsPage(); }
+  if (a === 'prev') { fc.i = Math.max(0, fc.i - 1); fc.flipped = false; cardsPage(); }
+  if (a === 'reset-cards' && await ask('카드 진행을 초기화할까요?', '“알아요/헷갈려요” 표시가 모두 지워집니다.')) { data.cards = {}; fc.i = 0; fc.flipped = false; save(); cardsPage(); }
+}
+const GO = { bank: setupPage, summary: () => summaryPage(), cards: cardsPage, cheat: cheatPage, method: methodPage };
+
+main.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.action) await action(d.action);
+  if (d.go) nav(GO[d.go]);
+  if (d.count) { setup.count = d.count === 'all' ? 'all' : Number(d.count); setupPage(); }
+  if (d.option !== undefined && view === 'quiz') {
+    const selected = session.queue[session.index].options[Number(d.option)];
+    answer(gradeChoice(current(), selected), selected);
+  }
+  if (d.self && session?.revealed && !response()) answer(d.self === 'correct');
+  if (d.record) { const r = data.records.find(r => String(r.id) === d.record); if (r) result(r); }
+  if (d.retryRecord) {
+    const r = data.records.find(r => String(r.id) === d.retryRecord);
+    if (r) await start(r.responses.filter(x => !x.correct).map(x => byId(x.id)).filter(Boolean), 'variant');
+  }
+  if (d.chapterQuiz) { setup = { chapter: d.chapterQuiz, type: 'mixed', count: 10 }; setupPage(); }
+  if (d.chapterCards) { fc = { ch: d.chapterCards, deck: 'all', i: 0, flipped: false }; cardsPage(); }
+  if (d.card) {
+    const c = deck()[fc.i];
+    if (c) { data.cards[c.id] = d.card; save(); }
+    fc.flipped = false;
+    if (fc.deck !== 'all') { /* 묶음이 줄어드니 같은 인덱스가 다음 카드 */ } else fc.i = Math.min(fc.i + 1, deck().length - 1);
+    cardsPage();
+  }
+});
+main.addEventListener('change', e => {
+  if (e.target.id === 'chapter') { setup.chapter = e.target.value; setupPage(); }
+  if (e.target.id === 'question-type') { setup.type = e.target.value; setupPage(); }
+  if (e.target.id === 'fc-ch') { fc.ch = e.target.value; fc.i = 0; fc.flipped = false; cardsPage(); }
+  if (e.target.id === 'fc-deck') { fc.deck = e.target.value; fc.i = 0; fc.flipped = false; cardsPage(); }
+});
+main.addEventListener('input', e => { if (e.target.id === 'short-answer') { session.draft = e.target.value; save(); } });
+$('.brand').addEventListener('click', e => { e.preventDefault(); nav(home); });
+$('#settings-open').onclick = () => {
+  if (view === 'quiz') pause();
+  $('#timer-setting').checked = data.settings.timer; $('#sound-setting').checked = data.settings.sound;
+  $('#settings').showModal();
+};
+$('#timer-setting').onchange = e => { data.settings.timer = e.target.checked; save(); toast('타이머 설정은 다음 풀이부터 적용됩니다.'); };
+$('#sound-setting').onchange = e => { data.settings.sound = e.target.checked; save(); sound(true); };
+$('#settings').addEventListener('close', () => {
+  if (view === 'setup') setupPage();
+  if (view === 'quiz' && !response() && !session.revealed) runTimer();
+});
+$('#reset').onclick = async () => {
+  $('#settings').close();
+  if (await ask('학습 기록을 초기화할까요?', '이 기기의 경험치, 오답, 카드 진행, 풀이 기록을 모두 지웁니다. 되돌릴 수 없습니다.')) {
+    stopTimer(); data = fresh(); session = null; save(); home(); toast('학습 기록을 초기화했습니다.');
+  }
+};
+$('#export').onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'ai-final-records.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('학습 기록을 파일로 내보냈습니다.');
+};
+document.addEventListener('keydown', e => {
+  if (e.repeat || document.querySelector('dialog[open]') || view !== 'quiz' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches('input,textarea,select')) { if (e.key === 'Enter' && e.target.id === 'short-answer') { e.preventDefault(); reveal(); } return; }
+  if (e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+  if (response()) { if (e.key === 'Enter') { e.preventDefault(); next(); } return; }
+  if (current().type === 'short') { if (e.key === 'Enter' && !session.revealed) { e.preventDefault(); reveal(); } return; }
+  let i = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : -1;
+  if (current().type === 'ox') { if (e.key.toLowerCase() === 'o') i = 0; if (e.key.toLowerCase() === 'x') i = 1; }
+  const opts = session.queue[session.index].options;
+  if (i >= 0 && i < opts.length) { e.preventDefault(); answer(gradeChoice(current(), opts[i]), opts[i]); }
+});
+window.addEventListener('pagehide', () => { if (session) save(); });
+
+// ───────── 시작 ─────────
+document.documentElement.style.setProperty('--accent', ACCENT);
+{
+  const valid = new Set(bank.map(q => q.id));
+  data.solved = data.solved.filter(id => valid.has(id));
+  data.wrong = Object.fromEntries(Object.entries(data.wrong).filter(([id]) => valid.has(id)));
+  session = data.session;
+  if (session && (!session.queue?.length || session.index >= session.queue.length || session.queue.some(q => !valid.has(q.id)))) session = null;
+  save(); home();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

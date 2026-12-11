@@ -44,3 +44,19 @@ body{min-height:100svh;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sg-lanes i{background:var(--accent);opacity:.75;border-radius:1px}
 .sg-lanes.dram{grid-template-columns:6px;justify-content:center}
 @media(max-width:700px){.sg-tiers,.sg-links{grid-template-columns:1fr}.sg-pixels{max-width:200px}}
+/* ── AI FINAL QUEST 추가 스타일 ── */
+.hero.solo{grid-template-columns:1fr;min-height:0;padding:36px 0 22px}
+.glyph{display:grid;place-items:center;width:57px;height:57px;margin:25px 0 17px;font-size:38px;line-height:1;color:var(--accent)}
+.badge.variant{color:#ffd988}
+.sum summary small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
+.sum-points{padding-left:18px;margin:0 0 14px}.sum-points li{margin-bottom:8px;font-size:13px;line-height:1.8}
+.trap{background:#2a2530;border:1px solid #4d3f5c;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px}.trap ul{margin:6px 0 0;padding-left:18px}
+.sum .actions{flex-wrap:wrap}.sum .actions>*{flex:1;min-width:140px}
+.fc-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.flash{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;min-height:240px;margin:12px 0 16px;padding:28px 22px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;font-size:19px;line-height:1.7;word-break:keep-all}
+.flash small{font:11px ui-monospace,monospace;color:var(--muted);letter-spacing:1px}.flash.flipped{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel));font-size:16px}
+.fc-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.cheat{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cheat h2{font-size:15px;color:var(--accent);margin-bottom:10px}.cheat ul{margin:0;padding-left:18px}.cheat li{font:13px/1.8 ui-monospace,monospace;margin-bottom:4px;overflow-wrap:anywhere}
+.method{margin-bottom:14px}.method h2{font-size:16px;margin-bottom:12px}.method ul{margin:0;padding-left:18px}.method li{margin-bottom:8px;font-size:13px;line-height:1.8}.method p{margin-bottom:12px;font-size:13px}
+@media(max-width:700px){.cheat{grid-template-columns:1fr}.fc-filters{grid-template-columns:1fr}.flash{font-size:17px}}
+.fc-details{margin:6px 0 12px}.fc-details summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}.fc-details .fc-filters{margin-top:10px}
