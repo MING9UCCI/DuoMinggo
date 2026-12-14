@@ -437,6 +437,51 @@ export const GEN = {
       options: choices(ans, [`(${N}, ${T}, ${D})`, `(${T}, ${N}, ${H})`, `(${N}, ${H})`]),
       explanation: `각 시각 t의 은닉 상태 hₜ(N×H)를 T개 모으므로 (N, T, H) = ${ans}. 입력 차원 D는 Wx를 거치며 H로 바뀝니다.`
     };
+  },
+  graphBack({ int, pick }) {
+    const x = int(2, 5), y = int(2, 5), z = int(1, 6), w = int(2, 5);
+    const a = x * y, b = a + z, L = b * w;
+    const t = pick(['x', 'y', 'z', 'w']);
+    const val = { x: w * y, y: w * x, z: w, w: b }[t];
+    const wr = { x: [w * x, y, w + y], y: [w * y, x, w + x], z: [1, b, w * x * y], w: [w, a, L] }[t];
+    return {
+      question: `계산 그래프: a = x×y (곱셈), b = a + z (덧셈), L = b×w (곱셈). x=${x}, y=${y}, z=${z}, w=${w}일 때 역전파로 구한 ∂L/∂${t}는? (맨 끝 L에서 1로 시작)`,
+      answer: String(val),
+      options: choices(String(val), wr.map(String), val, 1, 0),
+      explanation: `순전파: a=${a}, b=${b}, L=${L}. 역전파는 오른쪽에서 왼쪽으로: L=b×w(곱셈)에서 ∂L/∂b = w = ${w}, ∂L/∂w = b = ${b}. b=a+z(덧셈)는 그대로 통과해 ∂L/∂a = ∂L/∂z = ${w}. a=x×y(곱셈)는 상대 입력을 곱해 ∂L/∂x = ${w}×${y} = ${w * y}, ∂L/∂y = ${w}×${x} = ${w * x}. 따라서 ∂L/∂${t} = ${val}입니다.`
+    };
+  },
+  lstmParams({ pick }) {
+    const D = pick([3, 10, 50, 100]), H = pick([4, 8, 16, 100]);
+    const ans = 4 * H * (D + H + 1);
+    return {
+      question: `LSTM 계층은 f, g, i, o 네 식의 가중치를 모아 한 번의 아핀 변환으로 계산한다. 입력 차원 D=${D}, 은닉 상태 크기 H=${H}일 때 학습 매개변수(Wx, Wh, b)의 총 개수는?`,
+      answer: String(ans),
+      options: choices(String(ans), [String(D * H + H * H + H), String(4 * H * (D + H)), String(4 * D * H + 4 * H)], ans, H, 0),
+      explanation: `네 식을 모으면 Wx: ${D}×${4 * H} = ${D * 4 * H}, Wh: ${H}×${4 * H} = ${H * 4 * H}, b: ${4 * H}. 합 = ${ans}. 같은 크기의 RNN(${D * H + H * H + H}개)보다 정확히 4배입니다.`
+    };
+  },
+  clip({ pick }) {
+    const [a, b, n] = pick([[3, 4, 5], [6, 8, 10], [9, 12, 15], [12, 16, 20]]);
+    const th = pick([2, 4]);
+    const k = th / n;
+    const ans = pt(a * k, b * k);
+    return {
+      question: `기울기 g=(${a}, ${b}) (L2 노름 ‖g‖=${n})에 문턱값 ${th}로 기울기 클리핑을 적용했다. 클리핑 후의 기울기는? (‖g‖가 문턱값 이상이면 g ← (문턱값/‖g‖)·g)`,
+      answer: ans,
+      options: choices(ans, [pt(a, b), pt(a * th, b * th), pt(a / th, b / th)]),
+      explanation: `‖g‖=${n} > 문턱값 ${th}이므로 수정합니다. 배율 = ${th}/${n} = ${num(k)} → (${a}×${num(k)}, ${b}×${num(k)}) = ${ans}. 방향은 그대로 두고 크기만 문턱값으로 줄입니다. 기울기 폭발 대책입니다.`
+    };
+  },
+  lstmCell({ pick }) {
+    const f = pick([0, 0.5, 1]), i = pick([0, 0.5, 1]), cp = pick([2, 4, 6]), g = pick([-0.5, 0.5, 1]);
+    const c = f * cp + i * g;
+    return {
+      question: `LSTM에서 forget 게이트 f=${f}, input 게이트 i=${i}, 이전 기억 셀 cₜ₋₁=${cp}, 새로운 기억 g=${num(g)}일 때 cₜ = f⊙cₜ₋₁ + i⊙g 의 값은? (스칼라로 계산)`,
+      answer: num(c),
+      options: choices(num(c), [num(f * cp), num(i * g), num(cp + g)], c, 0.5, 2),
+      explanation: `cₜ = ${f}×${cp} + ${i}×${sg(g)} = ${num(f * cp)} + ${num(i * g)} = ${num(c)}. forget 게이트는 "이전 기억을 얼마나 남길지", input 게이트는 "새 기억 g를 얼마나 더할지"를 정합니다. 이후 hₜ = o⊙tanh(cₜ)로 은닉 상태를 냅니다.`
+    };
   }
 };
 

@@ -111,7 +111,7 @@ function dday() {
 const MENU = [
   ['learn', '학습 경로', 'LEARN PATH · 듀오링고식', '➜', () => { const m = learn.summary(); return `개념 카드 → 문제 → 즉시 해설 · 레슨 ${m.done}/${m.total} · 🔥 ${m.streak}일 · 오늘 ${m.today} XP`; }],
   ['bank', '문제은행', 'QUESTION BANK', '◈', () => `${bank.length}문제 · 객관식/OX/단답 · 해설 포함 · 계산형 ${bank.filter(q => q.gen).length}유형`],
-  ['summary', '챕터 요약', 'CHAPTER NOTES', '▤', () => 'Ch.7~16 핵심 개념·공식·시험 함정 정리'],
+  ['summary', '챕터 요약', 'CHAPTER NOTES', '▤', () => 'Ch.7~17 핵심 개념·공식·시험 함정 정리'],
   ['cards', '플래시카드', 'FLASHCARDS', '❖', () => `${CARDS.length}장 · 헷갈린 카드만 모아 복습`],
   ['cheat', '시험 직전 치트시트', 'CHEAT SHEET', '✦', () => '챕터별 공식 한 장 요약 · 시험 당일용'],
   ['method', '학습 방법', 'STUDY PLAN', '⚑', () => '12/15까지 일정 · 공부 사이클 · 과제 안내']
@@ -126,7 +126,7 @@ ${session ? `<div class="resume"><div><strong>진행 중인 풀이가 있어요<
 <div class="section-label"><h2>무엇부터 할까요?</h2><span>MENU</span></div>
 <div class="worlds">${MENU.map(([id, name, en, glyph, desc]) => `<button class="world-card${id === 'learn' ? ' dl-feature' : ''}" style="--accent:${ACCENT}" data-go="${id}"><div class="world-top"><span>${en}</span></div><div class="pixel-icon glyph" aria-hidden="true">${glyph}</div><h3>${name}</h3><p>${desc()}</p><div class="card-foot"><span></span><span class="arrow">↗</span></div></button>`).join('')}</div>
 <div class="quick-links"><button class="quick" data-action="wrong"><span>↻</span><span><strong>오답 도감 · 응용 재도전</strong><small>놓친 ${wrongN}문제 · 숫자만 바꿔 다시</small></span><span class="arrow">→</span></button><button class="quick" data-action="records"><span>⚑</span><span><strong>나의 풀이 기록</strong><small>점수와 챕터별 성과</small></span><span class="arrow">→</span></button><a class="quick" href="../genai/"><span>✺</span><span><strong>생성형AI의 활용전략 기말</strong><small>5·6·7장 · 학습 경로 + 모의문제 75</small></span><span class="arrow">→</span></a><a class="quick" href="../semi/"><span>◆</span><span><strong>반도체와 생성형 AI 디자인 기말</strong><small>9~14주차 문제은행 100문제</small></span><span class="arrow">→</span></a></div>
-<details class="notice"><summary>출처와 범위 안내</summary><p>강의자료(Chapter 7, 8, 10~16)를 바탕으로 직접 구성한 연습문제입니다. 실제 시험 문항·범위를 보장하지 않습니다. Chapter 17은 수업 후 추가 예정입니다. 저장 기록은 이 기기의 브라우저에만 남습니다.</p></details>`);
+<details class="notice"><summary>출처와 범위 안내</summary><p>강의자료(Chapter 7, 8, 10~17)를 바탕으로 직접 구성한 연습문제입니다. 실제 시험 문항·범위를 보장하지 않습니다. 저장 기록은 이 기기의 브라우저에만 남습니다.</p></details>`);
 }
 
 // ───────── 문제은행 ─────────

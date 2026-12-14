@@ -19,6 +19,7 @@ export const SUMMARY = [
       '3층 신경망 예: W1 2×3, W2 3×2, W3 2×2. 각 층 A = XW + B, Z = h(A). 은닉층은 시그모이드/ReLU 같은 비선형, 출력층 σ는 회귀=항등, 분류=소프트맥스.',
       '소프트맥스 오버플로 대책: 입력에서 최댓값을 빼 준다. 추론 때는 소프트맥스를 생략해도 순위가 같다. 출력 뉴런 수 = 클래스 수.',
       'MSE: E = (1/n)Σ(y−t)². 교차 엔트로피(CEE): E = −Σ tₖ ln yₖ (one-hot이면 정답 위치만 남아 −ln y). 이진 분류는 binary CE, 다중은 categorical CE.',
+      '문제 유형별 손실·출력 함수: 이진 분류 = Binary Cross Entropy(BCE) / 다중 분류 = Categorical Cross Entropy + 소프트맥스 / 회귀 = MSE + 항등(선형).',
       '정확도 대신 손실을 쓰는 이유: 정확도는 불연속이라 미분이 대부분 0.',
       '미니배치: 60,000개 중 100개처럼 일부를 뽑아 학습. 배치 CEE 구현은 y[np.arange(batch_size), t].',
       '수치 미분: 중앙 차분 (f(x+h)−f(x−h))/2h, h≈1e-4. 기울기는 모든 변수의 편미분을 모은 벡터.',
@@ -37,7 +38,9 @@ export const SUMMARY = [
       'Sigmoid 역전파: dout·y(1−y). (y는 순전파 출력)',
       'Affine(Y=XW+B): dX = dY·Wᵀ, dW = Xᵀ·dY, dB = dY의 axis=0 합. 엄밀히는 선형이 아닌 아핀 변환.',
       'Softmax-with-Loss 역전파: (y−t)/배치 크기.',
-      '학습 4단계: 미니배치 → 기울기 산출(역전파) → 매개변수 갱신 → 반복.'
+      '학습 4단계: 미니배치 → 기울기 산출(역전파) → 매개변수 갱신 → 반복.',
+      '계산 요령: 맨 끝에서 1로 시작해 오른쪽→왼쪽. 곱셈 노드는 "들어온 값 × 반대편 순전파 값", 덧셈 노드는 그대로. 예: L=(xy+z)w, x=2,y=3,z=4,w=5 → ∂L/∂x=15, ∂L/∂y=10, ∂L/∂z=5, ∂L/∂w=10.',
+      'Sigmoid를 쪼개면 exp → + → / → ×(−1). "/" 노드(y=1/x)의 역전파는 −y². 최종 dout·y(1−y)이고 y(1−y) ≤ 0.25라 층이 깊으면 기울기 소실.'
     ],
     traps: ['곱셈 노드는 "자기 자신 말고 상대 입력"을 곱한다', 'dW 모양은 W, dX 모양은 X와 같다', 'Softmax 역전파는 (y−t)를 배치 크기로 나눈다'] },
   { ch: 11, title: 'Ch.11 학습 관련 기술', tag: '최적화 · 초깃값 · 정규화',
@@ -106,7 +109,20 @@ export const SUMMARY = [
       'RNNLM = Embedding → RNN → Affine → Softmax (Time Embedding / Time RNN / Time Affine / Time Softmax with Loss). RNN·Affine은 Xavier 초기화.',
       '퍼플렉서티 = 확률의 역수(예: 1/0.8 = 1.25). 작을수록 좋고 "다음 단어 후보 분기 수"로 해석.'
     ],
-    traps: ['Truncated BPTT에서 끊는 것은 "역전파"만', 'hs는 (N,T,H), 입력 D는 Wx를 거쳐 H', '퍼플렉서티는 작을수록 좋음'] }
+    traps: ['Truncated BPTT에서 끊는 것은 "역전파"만', 'hs는 (N,T,H), 입력 D는 Wx를 거쳐 H', '퍼플렉서티는 작을수록 좋음'] },
+  { ch: 17, title: 'Ch.17 Gated RNN (LSTM)', tag: '기울기 소실·폭발 · LSTM 게이트 · RNNLM 개선',
+    points: [
+      'RNN 문제: BPTT에서 기울기 소실 또는 폭발 → 시간적으로 먼 장기 의존 관계를 학습하기 어렵다. LSTM은 게이트를 더해 이를 해결한다.',
+      '원인 ① tanh 노드를 지날 때마다 기울기가 작아짐(T번 통과하면 T번 반복). ② MatMul에서 같은 Wh를 T번 곱해 기울기가 지수적으로 증가(폭발)·감소(소실). Wh의 최대 특이값이 1보다 크면 폭발 쪽.',
+      '기울기 폭발 대책: 기울기 클리핑. ‖g‖ ≥ 문턱값이면 g ← (문턱값/‖g‖)·g. 예: g=(3,4), ‖g‖=5, 문턱값 2 → (1.2, 1.6).',
+      'LSTM(Long Short-Term Memory): 기억 셀 c(장기 기억, LSTM 계층 안에서만 주고받음) + 은닉 상태 h(단기 기억, 위 계층으로 출력). h = o ⊙ tanh(c).',
+      '게이트: 열림 정도를 0.0~1.0으로 조절하는 밸브(시그모이드). 얼마나 열지는 데이터로 자동 학습. output 게이트: tanh(c)를 h로 얼마나 내보낼지 / forget 게이트: 기억 셀에서 무엇을 얼마나 잊을지 / input 게이트: 새 정보 g를 얼마나 추가할지.',
+      '새로운 기억 g는 게이트가 아니라 추가할 정보라서 시그모이드가 아닌 tanh를 쓴다. 기억 셀 갱신: cₜ = f ⊙ cₜ₋₁ + i ⊙ g. 예: f=0.5, c₍ₜ₋₁₎=4, i=1, g=0.5 → cₜ = 2 + 0.5 = 2.5.',
+      '기울기 흐름: 기억 셀 역전파는 + 노드(그대로)와 원소별 곱(×)만 통과. 같은 행렬을 반복 곱하지 않고 매 시각 다른 게이트 값을 쓰므로 곱셈이 누적되지 않아 소실이 없다. 잊어야 할 원소만 기울기가 줄고, 잊지 않을 원소는 약화 없이 전달.',
+      '구현: f, g, i, o 네 식의 가중치를 모아 Affine을 한 번에 계산 → Slice 노드로 4조각(역전파는 np.hstack). 매개변수 수 = 4H(D+H+1)로 RNN의 4배. Time LSTM은 Truncated BPTT 때문에 h, c를 유지.',
+      'RNNLM 개선(BetterRnnlm): LSTM 2층 다층화, 깊이 방향(상하) 드롭아웃(시간 방향에 넣으면 노이즈가 누적), 가중치 공유(Embedding↔Affine, 매개변수↓·정확도↑). 변형 드롭아웃은 같은 계층이 마스크를 공유. 퍼플렉시티 약 136 → 약 75.76.'
+    ],
+    traps: ['g는 게이트가 아니라 tanh로 만드는 새 정보', '드롭아웃은 깊이 방향에 넣는다(시간 방향 X)', 'LSTM 게이트의 열림 정도는 사람이 정하지 않고 학습한다', 'forget 게이트는 기억 셀에 곱해서 잊는다'] }
 ];
 
 export const CARDS = [
@@ -166,19 +182,33 @@ export const CARDS = [
   [16, 'Truncated BPTT', '역전파 연결만 끊고 순전파 연결 유지 → 데이터를 순서대로, 미니배치마다 시작 위치를 어긋나게'],
   [16, 'Time RNN 모양', '입력 xs (N,T,D) → 출력 hs (N,T,H). 가중치는 시각마다 공유'],
   [16, 'RNNLM 구성', 'Embedding → RNN → Affine → Softmax (Time 계층들)'],
-  [16, '퍼플렉서티', '확률의 역수 (1/0.8 = 1.25). 작을수록 좋고 분기 수로 해석']
+  [16, '퍼플렉서티', '확률의 역수 (1/0.8 = 1.25). 작을수록 좋고 분기 수로 해석'],
+  [8, 'MSE / BCE가 뭐야?', 'MSE = Mean Squared Error(평균 제곱 오차, 회귀) / BCE = Binary Cross Entropy(이진 교차 엔트로피, 이진 분류)'],
+  [8, '문제 유형별 손실·출력 함수', '이진 분류: BCE / 다중 분류: Categorical CE + 소프트맥스 / 회귀: MSE + 항등(선형)'],
+  [10, '역전파 계산 요령', '끝에서 1로 시작, 오른쪽→왼쪽. 곱셈 노드: 들어온 값 × 반대편 순전파 값 / 덧셈 노드: 그대로'],
+  [10, '"/" 노드(y=1/x) 역전파', '−y² (= −1/x²). Sigmoid 최종: dout · y(1−y), y(1−y) 최대 0.25 → 기울기 소실'],
+  [17, 'RNN의 장기 의존 문제', 'BPTT에서 기울기 소실/폭발. tanh 통과마다 작아지고, 같은 Wh를 T번 곱해 지수적으로 커지거나 작아짐'],
+  [17, '기울기 클리핑', '‖g‖ ≥ 문턱값이면 g ← (문턱값/‖g‖)·g. 기울기 폭발 대책'],
+  [17, 'LSTM 구성', '기억 셀 c(장기, 내부 전용) + 은닉 상태 h(단기, 출력). h = o ⊙ tanh(c)'],
+  [17, '게이트 3종', 'forget: 무엇을 잊을지 / input: 새 정보 g를 얼마나 추가할지 / output: tanh(c)를 얼마나 내보낼지 (모두 시그모이드, 0~1)'],
+  [17, '기억 셀 갱신식', 'cₜ = f ⊙ cₜ₋₁ + i ⊙ g (g는 tanh로 만든 새 기억, 게이트 아님)'],
+  [17, 'LSTM이 기울기 소실을 피하는 이유', '역전파가 + 와 원소별 ×만 통과. 같은 행렬 반복 곱 없음, 매 시각 다른 게이트 값'],
+  [17, 'LSTM 구현 포인트', '4식의 Affine을 1회로(Wx, Wh, b에 4개분) → Slice. 매개변수 4H(D+H+1). Time LSTM은 h, c 유지'],
+  [17, 'RNNLM 개선 3가지', 'LSTM 2층 + 깊이 방향 드롭아웃 + 가중치 공유(Embedding↔Affine). 퍼플렉시티 136 → 75.76'],
+  [17, '드롭아웃은 어느 방향?', '깊이(상하) 방향. 시간 방향은 노이즈 누적. 변형 드롭아웃은 같은 계층 마스크 공유']
 ].map(([ch, front, back], i) => ({ id: `card-${String(i + 1).padStart(2, '0')}`, ch, front, back }));
 
 export const CHEAT = [
   { title: 'Ch.7 퍼셉트론', rows: ['y = f(Σwx + b) · 계단: z>0 → 1', 'wᵢ ← wᵢ + η(y−ŷ)xᵢ (오분류 시만)', 'XOR = 비선형 분리 → 은닉층', 'ReLU = max(0,x) · σ(x) = 1/(1+e⁻ˣ)'] },
-  { title: 'Ch.8 신경망·학습', rows: ['A = XW + B, Z = h(A)', '회귀: 항등 / 분류: 소프트맥스(−max)', 'MSE = (1/n)Σ(y−t)² · CEE = −Σ t ln y', 'W ← W − η ∂L/∂W · 중앙차분 h≈1e-4'] },
-  { title: 'Ch.10 역전파', rows: ['덧셈: 그대로 · 곱셈: 서로 바꿔 곱', 'ReLU: x>0 통과 · Sigmoid: dout·y(1−y)', 'dX = dY·Wᵀ · dW = Xᵀ·dY · dB = Σ dY(axis=0)', 'Softmax+CEE: (y−t)/N'] },
+  { title: 'Ch.8 신경망·학습', rows: ['A = XW + B, Z = h(A)', '회귀: 항등 / 분류: 소프트맥스(−max)', 'MSE = (1/n)Σ(y−t)² · CEE = −Σ t ln y', 'W ← W − η ∂L/∂W · 중앙차분 h≈1e-4', '이진: BCE / 다중: Categorical CE + 소프트맥스 / 회귀: MSE + 항등'] },
+  { title: 'Ch.10 역전파', rows: ['덧셈: 그대로 · 곱셈: 서로 바꿔 곱', 'ReLU: x>0 통과 · Sigmoid: dout·y(1−y)', 'dX = dY·Wᵀ · dW = Xᵀ·dY · dB = Σ dY(axis=0)', 'Softmax+CEE: (y−t)/N', '계산 요령: 끝에서 1 시작 · 곱셈 = 반대편 값 곱 · 덧셈 = 통과'] },
   { title: 'Ch.11 학습 기술', rows: ['Momentum: v=αv−η∂L, W+=v', 'AdaGrad: h+=∂L², W−=η∂L/√h', 'Xavier 1/√n (sigmoid·tanh) · He √(2/n) (ReLU)', 'BN: γ=1, β=0 · WD: 기울기 +λW · Dropout: 테스트 시 ×(1−r)', '검증 데이터 ≈ 20% · 로그 스케일 무작위 탐색'] },
   { title: 'Ch.12 CNN', rows: ['OH = (H + 2P − FH)/S + 1', '필터 (FN,C,FH,FW) · 매개변수 FN(C·FH·FW + 1)', '풀링: 매개변수 0, 채널 불변', 'im2col 필터 reshape(FN,−1)', 'LeNet(sigmoid) → AlexNet(ReLU·Dropout)'] },
   { title: 'Ch.13 단어·통계', rows: ['cos = x·y/(‖x‖‖y‖) ∈ [−1,1]', 'PMI = log₂(C(x,y)N / C(x)C(y)) · PPMI = max(0,PMI)', 'SVD: X = USVᵀ, 큰 특이값 축만 남김', '분포 가설 · 동시발생 행렬 · 시소러스 한계'] },
   { title: 'Ch.14 word2vec', rows: ['CBOW: 맥락 → 타깃 · skip-gram: 타깃 → 맥락(손실 합)', 'h = 맥락 벡터 평균, 활성화 없음, Win 공유', '출력: 점수 → softmax → CEE', '단어 벡터 = Win의 행'] },
   { title: 'Ch.15 속도 개선', rows: ['Embedding: 행 추출, 역전파 dW[idx] += dh', '다중 → 이진 분류 (sigmoid + CEE, y−t)', '네거티브 샘플링: 긍정 1 + 부정 5~10', '샘플링 분포 = 빈도^0.75'] },
-  { title: 'Ch.16 RNN', rows: ['hₜ = tanh(hₜ₋₁Wh + xₜWx + b)', 'Truncated BPTT: 역전파만 끊고 순전파 유지', 'xs (N,T,D) → hs (N,T,H) · stateful=True', 'RNNLM: Embedding→RNN→Affine→Softmax', 'perplexity = 1/확률'] }
+  { title: 'Ch.16 RNN', rows: ['hₜ = tanh(hₜ₋₁Wh + xₜWx + b)', 'Truncated BPTT: 역전파만 끊고 순전파 유지', 'xs (N,T,D) → hs (N,T,H) · stateful=True', 'RNNLM: Embedding→RNN→Affine→Softmax', 'perplexity = 1/확률'] },
+  { title: 'Ch.17 Gated RNN', rows: ['RNN: 기울기 소실/폭발(tanh, 같은 Wh 반복 곱) · 클리핑 g ← (th/‖g‖)g', 'LSTM: cₜ = f⊙cₜ₋₁ + i⊙g · hₜ = o⊙tanh(cₜ)', '게이트 f·i·o = 시그모이드(0~1, 학습) · g = tanh', '+ 와 원소별 ×만 통과 → 기울기 소실 완화', '매개변수 4H(D+H+1) · 드롭아웃은 깊이 방향 · 가중치 공유 · ppl 136 → 75.76'] }
 ];
 
 export const METHOD = {
@@ -204,7 +234,7 @@ export const METHOD = {
   ],
   exam: [
     '시험: 12/15(화) 10:00 · 범위 Chapter 7–17 (Ch.9 제외)',
-    'Chapter 17은 아직 수업 전이라 이 사이트에 없어요. 자료가 나오면 추가해요.',
+    'Chapter 17(Gated RNN/LSTM)까지 포함돼 있어요. 첫 학습은 학습 경로의 레슨과 단원 총복습으로 시작하세요.',
     '과제: 슬라이드의 파이썬 코드를 실행해 코드 + 실행 결과 캡처를 챕터별 폴더로 묶은 zip, 12/17(목) 23:59까지 HI-class 제출.'
   ]
 };

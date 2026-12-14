@@ -5,9 +5,9 @@ import { GEN, makeVariant } from '../variants.js';
 import { SUMMARY, CARDS, CHEAT } from '../ai/study.js';
 import { makeQueue, shuffle, normalize, gradeChoice } from '../engine.js';
 
-test('문제은행: 100문제, 고유 ID, 유효한 보기와 해설', () => {
-  assert.equal(BANK.length, 100);
-  assert.equal(new Set(BANK.map(q => q.id)).size, 100);
+test('문제은행: 131문제, 고유 ID, 유효한 보기와 해설', () => {
+  assert.equal(BANK.length, 131);
+  assert.equal(new Set(BANK.map(q => q.id)).size, 131);
   const chapters = new Set(CHAPTER_LIST.map(c => c.ch));
   for (const q of BANK) {
     assert.ok(chapters.has(q.ch), q.id);
@@ -34,7 +34,7 @@ test('모든 계산형 생성기는 500번 생성해도 유효하고 숫자가 �
     }
     assert.ok(seen.size >= 5, `${name}: 변형 종류가 너무 적음(${seen.size})`);
   }
-  assert.ok(BANK.filter(q => q.gen).length >= 30);
+  assert.ok(BANK.filter(q => q.gen).length >= 38);
 });
 
 test('계산형 정답을 독립적으로 검증', () => {
@@ -67,14 +67,33 @@ test('계산형 정답을 독립적으로 검증', () => {
     const [N, a, b, c] = m.slice(1).map(Number);
     assert.equal(Number(v.answer.replace('−', '-')), Math.round(Math.log2(c * N / (a * b))));
   }
+  for (let i = 0; i < 300; i++) {
+    const v = makeVariant('graphBack');
+    const m = v.question.match(/x=(\d+), y=(\d+), z=(\d+), w=(\d+)일 때 역전파로 구한 ∂L\/∂(\w)/);
+    const [x, y, z, w] = m.slice(1, 5).map(Number), t = m[5];
+    const expect = { x: w * y, y: w * x, z: w, w: x * y + z }[t];
+    assert.equal(Number(v.answer), expect, v.question);
+  }
+  for (let i = 0; i < 200; i++) {
+    const v = makeVariant('lstmParams');
+    const m = v.question.match(/D=(\d+), 은닉 상태 크기 H=(\d+)/);
+    const [D, H] = m.slice(1).map(Number);
+    assert.equal(Number(v.answer), D * 4 * H + H * 4 * H + 4 * H);
+  }
+  for (let i = 0; i < 200; i++) {
+    const v = makeVariant('lstmCell');
+    const m = v.question.match(/f=([\d.]+), input 게이트 i=([\d.]+), 이전 기억 셀 cₜ₋₁=(\d+), 새로운 기억 g=(−?[\d.]+)일/);
+    const f = Number(m[1]), ii = Number(m[2]), cp = Number(m[3]), g = Number(m[4].replace('−', '-'));
+    assert.equal(Number(v.answer.replace('−', '-')), f * cp + ii * g);
+  }
   void r;
 });
 
-test('학습 자료: 요약 9개 챕터, 카드, 치트시트', () => {
-  assert.equal(SUMMARY.length, 9);
-  assert.deepEqual(SUMMARY.map(s => s.ch), [7, 8, 10, 11, 12, 13, 14, 15, 16]);
-  assert.ok(CARDS.length >= 50 && new Set(CARDS.map(c => c.id)).size === CARDS.length);
-  assert.equal(CHEAT.length, 9);
+test('학습 자료: 요약 10개 챕터, 카드, 치트시트', () => {
+  assert.equal(SUMMARY.length, 10);
+  assert.deepEqual(SUMMARY.map(s => s.ch), [7, 8, 10, 11, 12, 13, 14, 15, 16, 17]);
+  assert.ok(CARDS.length >= 70 && new Set(CARDS.map(c => c.id)).size === CARDS.length);
+  assert.equal(CHEAT.length, 10);
 });
 
 test('엔진: 셔플은 보기를 보존하고 채점은 정답만 맞다고 한다', () => {
@@ -84,6 +103,6 @@ test('엔진: 셔플은 보기를 보존하고 채점은 정답만 맞다고 한
     for (const o of s) assert.equal(gradeChoice(q, o), o === q.answer);
   }
   assert.equal(makeQueue(BANK, 10).length, 10);
-  assert.equal(makeQueue(BANK, 'all').length, 100);
+  assert.equal(makeQueue(BANK, 'all').length, 131);
   assert.equal(normalize(' word_to_id '), normalize('word to id'));
 });

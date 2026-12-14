@@ -1,6 +1,6 @@
 // 메인 화면: 과목 선택. 새 과목은 SUBJECTS에 한 줄 추가하면 됩니다.
 const SUBJECTS = [
-  { path: './ai/', key: 'ai-final-quest-v1', title: '인공지능', en: 'AI FINAL QUEST', glyph: '✦', accent: '#baa5ff', total: 100, desc: 'Chapter 7·8·10~16 · 퍼셉트론 → RNN · 계산형 응용 문제' },
+  { path: './ai/', key: 'ai-final-quest-v1', title: '인공지능', en: 'AI FINAL QUEST', glyph: '✦', accent: '#baa5ff', total: 131, desc: 'Chapter 7·8·10~17 · 퍼셉트론 → LSTM · 계산형 응용 문제' },
   { path: './genai/', key: 'genai-final-quest-v1', title: '생성형AI의 활용전략', en: 'GEN-AI FINAL QUEST', glyph: '✺', accent: '#c4f579', total: 100, desc: '제5·6·7장 · 모의문제 75 + 교재 보너스 25',
     extra: { href: 'https://adminmrobo.github.io/Gen_AI_Hannam_univ/final/', label: '교수님 기말 시뮬레이션 ↗' } },
   { path: './semi/', key: 'semi-final-quest-v1', title: '반도체와 생성형 AI 디자인', en: 'SEMI FINAL QUEST', glyph: '◆', accent: '#8fb9ff', total: 100, desc: '9~14주차 · 사운드 · 반도체 · 영상 · 멀티모달 · 저작권' }
