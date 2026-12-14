@@ -1,6 +1,6 @@
 // 인공지능 기말고사 문제은행 (Chapter 7, 8, 10~16 · 총 100문제)
 // 계산형 문제(gen)는 같은 유형을 숫자만 바꿔 다시 낼 수 있습니다.
-import { makeBase } from './variants.js';
+import { makeBase } from '../variants.js';
 
 export const CHAPTERS = {
   7: 'Ch.7 퍼셉트론',
