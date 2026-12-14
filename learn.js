@@ -11,6 +11,8 @@ export function createLearn(ctx) {
   const remap = ctx.remapNumbers || (t => t);
   const KEY = `${ctx.key}-learn`;
   const byId = id => bank.find(q => q.id === id);
+  const cLi = x => (typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li class="dl-fig">${x.svg}${x.cap ? `<small>${esc(x.cap)}</small>` : ''}</li>`);
+  const cText = arr => arr.map(x => (typeof x === 'string' ? x : x.cap || '')).filter(Boolean);
   const fresh = () => ({ v: 1, done: {}, wrong: {}, streak: { last: '', n: 0 }, daily: { d: '', xp: 0 }, goal: 60 });
   let L = fresh(), S = null;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 1) L = { ...fresh(), ...s }; } catch { /* 저장 불가 */ }
@@ -89,7 +91,7 @@ ${units.map((u, ui) => {
     hush(); active = true;
     const u = units.find(x => String(x.ch) === String(ch));
     render(`<div class="dl-top"><button class="back" data-l="path">← 학습 경로</button></div><div class="page-heading" style="padding-top:8px"><div class="eyebrow">UNIT NOTES</div><h1>${esc(u.name)}</h1><p>레슨별 개념 카드를 한 번에 모았어요.</p></div>
-${u.lessons.map(l => `<section class="panel dl-note"><h2>${l.icon || '★'} ${esc(l.title)}</h2><ul>${l.concept.map(c => `<li>${esc(c)}</li>`).join('')}</ul><button class="secondary" data-l="speak-note" data-li="${l.id}">🔊 듣기</button></section>`).join('')}`);
+${u.lessons.map(l => `<section class="panel dl-note"><h2>${l.icon || '★'} ${esc(l.title)}</h2><ul>${l.concept.map(cLi).join('')}</ul><button class="secondary" data-l="speak-note" data-li="${l.id}">🔊 듣기</button></section>`).join('')}`);
   }
 
   // ───── 레슨 진행 ─────
@@ -97,7 +99,14 @@ ${u.lessons.map(l => `<section class="panel dl-note"><h2>${l.icon || '★'} ${es
     const qs = l.qs.map(id => ({ kind: 'q', id }));
     const c = l.concept || [];
     const steps = [];
-    if (c.length > 3 && qs.length > 3) {
+    if (ctx.chunk) {
+      const k = Math.max(1, Math.min(qs.length || 1, Math.ceil(c.length / ctx.chunk), 3));
+      for (let i = 0; i < k; i++) {
+        const cs = c.slice(Math.floor(i * c.length / k), Math.floor((i + 1) * c.length / k));
+        if (cs.length) steps.push({ kind: 'concept', title: l.title, lines: cs, part: k > 1 ? i + 1 : 0, of: k });
+        steps.push(...qs.slice(Math.floor(i * qs.length / k), Math.floor((i + 1) * qs.length / k)));
+      }
+    } else if (c.length > 3 && qs.length > 3) {
       const half = Math.ceil(c.length / 2), qh = Math.ceil(qs.length / 2);
       steps.push({ kind: 'concept', title: l.title, lines: c.slice(0, half), part: 1 }, ...qs.slice(0, qh), { kind: 'concept', title: l.title, lines: c.slice(half), part: 2 }, ...qs.slice(qh));
     } else { if (c.length) steps.push({ kind: 'concept', title: l.title, lines: c }); steps.push(...qs); }
@@ -118,7 +127,7 @@ ${u.lessons.map(l => `<section class="panel dl-note"><h2>${l.icon || '★'} ${es
     const st = cur();
     if (!st) { complete(); return; }
     if (st.kind === 'concept') {
-      render(`${head()}<section class="dl-card dl-concept"><div class="dl-mascot" aria-hidden="true">🦉</div><small>${S.mode === 'lesson' ? '새 개념' : ''}${st.part ? ` · ${st.part}/2` : ''}</small><h1>${esc(st.title)}</h1><ul>${st.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
+      render(`${head()}<section class="dl-card dl-concept"><div class="dl-mascot" aria-hidden="true">🦉</div><small>${S.mode === 'lesson' ? '새 개념' : ''}${st.part ? ` · ${st.part}/${st.of || 2}` : ''}</small><h1>${esc(st.title)}</h1><ul>${st.lines.map(cLi).join('')}</ul></section>
 <div class="dl-actions"><button class="secondary" data-l="speak">🔊 듣기</button><button class="primary" data-l="next">알겠어요 →</button></div>`);
       return;
     }
@@ -232,7 +241,7 @@ ${newDay ? `<p class="dl-streak">🔥 연속 학습 ${L.streak.n}일째!</p>` : 
     if (a === 'exit') { hush(); active = false; S = null; ctx.home(); return; }
     if (a === 'path') { path(); return; }
     if (a === 'notes') { notes(li); return; }
-    if (a === 'speak-note') { const l = findLesson(li); speak(`${l.title}. ${l.concept.join('. ')}`); return; }
+    if (a === 'speak-note') { const l = findLesson(li); speak(`${l.title}. ${cText(l.concept).join('. ')}`); return; }
     if (a === 'lesson') {
       const l = findLesson(li), u = units.find(x => x.ch === l.ch), i = u.lessons.indexOf(l);
       if (!unlocked(u, i) && !await ctx.ask('이 레슨으로 건너뛸까요?', '앞 레슨을 아직 안 끝냈어요. 바로 풀어도 기록은 정상적으로 남아요.')) return;
@@ -254,7 +263,7 @@ ${newDay ? `<p class="dl-streak">🔥 연속 학습 ${L.streak.n}일째!</p>` : 
     if (a === 'again') { if (S?.mode === 'review') act('review'); else lastStart?.(); return; }
     if (!S) return;
     if (a === 'quit') { if (await ctx.ask('레슨을 그만할까요?', '지금까지 얻은 XP와 오답 기록은 남아요.')) path(); return; }
-    if (a === 'speak') { const st = cur(); if (st.kind === 'concept') speak(`${st.title}. ${st.lines.join('. ')}`); else { const q = byId(st.id); speak(S.result ? `정답, ${q.answer}. ${q.type === 'mc' ? remap(q.explanation, q.options, S.opts[q.id]) : q.explanation}` : q.question); } return; }
+    if (a === 'speak') { const st = cur(); if (st.kind === 'concept') speak(`${st.title}. ${cText(st.lines).join('. ')}`); else { const q = byId(st.id); speak(S.result ? `정답, ${q.answer}. ${q.type === 'mc' ? remap(q.explanation, q.options, S.opts[q.id]) : q.explanation}` : q.question); } return; }
     if (a === 'next') { next(); return; }
     if (a === 'check') { check(); return; }
     if (a === 'override') { override(); return; }

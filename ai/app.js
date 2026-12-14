@@ -4,6 +4,7 @@ import { createLearn } from '../learn.js';
 import { BANK, CHAPTER_LIST } from './bank.js';
 import { makeDifferentVariant } from '../variants.js';
 import { SUMMARY, CARDS, CHEAT, METHOD, EXAM } from './study.js';
+import { buildLessons } from './lessons.js';
 
 const $ = s => document.querySelector(s);
 const main = $('#main');
@@ -366,7 +367,7 @@ document.addEventListener('keydown', e => {
 window.addEventListener('pagehide', () => { if (session) save(); });
 
 const learn = createLearn({
-  main, key: KEY, bank, remapNumbers, chapters: CHAPTER_LIST, summary: SUMMARY, esc, normalize, shuffle, sound, ask, toast,
+  main, key: KEY, bank, remapNumbers, chapters: CHAPTER_LIST, summary: SUMMARY, lessons: buildLessons(bank, CHAPTER_LIST, SUMMARY), chunk: 3, esc, normalize, shuffle, sound, ask, toast,
   addXp: n => { data.xp += n; save(); },
   onOpen: () => { stopTimer(); view = 'learn'; },
   home: () => nav(home)

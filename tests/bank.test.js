@@ -4,6 +4,8 @@ import { BANK, CHAPTER_LIST } from '../ai/bank.js';
 import { GEN, makeVariant } from '../variants.js';
 import { SUMMARY, CARDS, CHEAT } from '../ai/study.js';
 import { makeQueue, shuffle, normalize, gradeChoice } from '../engine.js';
+import { buildLessons } from '../ai/lessons.js';
+import { FIGS } from '../ai/figs.js';
 
 test('문제은행: 131문제, 고유 ID, 유효한 보기와 해설', () => {
   assert.equal(BANK.length, 131);
@@ -105,4 +107,16 @@ test('엔진: 셔플은 보기를 보존하고 채점은 정답만 맞다고 한
   assert.equal(makeQueue(BANK, 10).length, 10);
   assert.equal(makeQueue(BANK, 'all').length, 131);
   assert.equal(normalize(' word_to_id '), normalize('word to id'));
+});
+
+test('AI 학습 경로: 모든 문제가 정확히 한 단계에 들어가고 그림이 연결된다', () => {
+  const LS = buildLessons(BANK, CHAPTER_LIST, SUMMARY);
+  const used = LS.flatMap(l => l.qs);
+  assert.equal(new Set(used).size, used.length);
+  assert.deepEqual([...used].sort(), BANK.map(q => q.id).sort());
+  for (const l of LS) assert.ok(l.concept.length >= 2 && l.qs.length >= 2, l.title);
+  for (const [k, v] of Object.entries(FIGS)) assert.ok(v[0].startsWith('<svg') && v[1].length > 10, k);
+  assert.ok(LS.flatMap(l => l.concept).filter(x => typeof x !== 'string' && x.svg).length >= 14);
+  assert.ok(LS.length >= 40, `단계 수 ${LS.length}`);
+  assert.ok(new Set(LS.filter(l => l.ch === 17).map(l => l.title)).size === LS.filter(l => l.ch === 17).length);
 });
