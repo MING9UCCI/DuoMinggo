@@ -1,4 +1,6 @@
-import { shuffle, normalize, makeQueue, gradeChoice } from '../engine.js';
+import { shuffle, normalize, makeQueue, gradeChoice, remapNumbers } from '../engine.js';
+import { printBank } from '../print.js';
+import { createLearn } from '../learn.js';
 import { BANK, CHAPTER_LIST } from './bank.js';
 import { makeDifferentVariant } from '../variants.js';
 import { SUMMARY, CARDS, CHEAT, METHOD, EXAM } from './study.js';
@@ -71,7 +73,7 @@ const merged = (q, v) => (v ? { ...q, ...v } : q);
 const qOf = entry => { const q = byId(entry.id); return q ? merged(q, entry.v) : null; };
 const current = () => { const item = session.queue[session.index]; return merged(byId(item.id), item.v); };
 const response = () => session.responses[session.index];
-const source = q => `<p class="source">출처 · ${esc(q.source)}${q.gen ? ' · 계산형(응용 가능)' : ''}</p>`;
+const source = q => `<p class="source">출처 · ${esc(q.source)}${q.gen ? ' · 계산형(응용 가능)' : ''}${q.pdf ? ` · <a href="${esc(q.pdf)}" target="_blank" rel="noopener">교안 그 쪽 열기 ↗</a>` : ''}</p>`;
 function poolQs() {
   return bank.filter(q =>
     (setup.chapter === 'all' || String(q.ch) === setup.chapter) &&
@@ -101,10 +103,13 @@ function pause() {
 function dday() {
   const diff = new Date(EXAM.at) - new Date();
   if (diff < -3600e3 * 3) return '시험 종료';
-  const d = Math.ceil(diff / 864e5);
+  const a = new Date(); a.setHours(0, 0, 0, 0);
+  const b = new Date(EXAM.at); b.setHours(0, 0, 0, 0);
+  const d = Math.round((b - a) / 864e5);
   return d <= 0 ? 'D-DAY' : `D-${d}`;
 }
 const MENU = [
+  ['learn', '학습 경로', 'LEARN PATH · 듀오링고식', '➜', () => { const m = learn.summary(); return `개념 카드 → 문제 → 즉시 해설 · 레슨 ${m.done}/${m.total} · 🔥 ${m.streak}일 · 오늘 ${m.today} XP`; }],
   ['bank', '문제은행', 'QUESTION BANK', '◈', () => `${bank.length}문제 · 객관식/OX/단답 · 해설 포함 · 계산형 ${bank.filter(q => q.gen).length}유형`],
   ['summary', '챕터 요약', 'CHAPTER NOTES', '▤', () => '9~14주차 핵심 개념·시험 함정 정리'],
   ['cards', '플래시카드', 'FLASHCARDS', '❖', () => `${CARDS.length}장 · 헷갈린 카드만 모아 복습`],
@@ -115,11 +120,11 @@ function home() {
   stopTimer(); view = 'home';
   const pct = Math.round(data.solved.length / bank.length * 100);
   const wrongN = Object.keys(data.wrong).length;
-  render(`<section class="hero solo"><div><div class="eyebrow">SEMI × GEN-AI FINAL · ${esc(EXAM.label)}</div><h1>반도체와 AI 기말,<br><em>${dday()}</em></h1><p>${esc(EXAM.scope)}<br>요약 → 카드 → 문제 → 오답 응용, 이 순서로 가요.</p></div></section>
+  render(`<section class="hero solo"><div><div class="eyebrow">SEMI × GEN-AI FINAL · ${esc(EXAM.label)}</div><h1>반도체와 AI 기말,<br><em>${dday()}</em></h1><p>${esc(EXAM.scope)}<br>학습 경로 → 문제은행 → 오답 응용, 이 순서로 가요.</p></div></section>
 <div class="stats-strip"><div><small>누적 경험치</small><b>${data.xp}<span>XP</span></b></div><div><small>정복한 문제</small><b>${data.solved.length}<span>/ ${bank.length}</span></b></div><div><small>진행도</small><b>${pct}<span>%</span></b></div></div>
 ${session ? `<div class="resume"><div><strong>진행 중인 풀이가 있어요</strong><small>${session.mode === 'variant' ? '응용 재도전' : '문제은행'} · ${session.index + 1}/${session.queue.length}문제</small></div><button class="primary" data-action="resume">이어하기 →</button></div>` : ''}
 <div class="section-label"><h2>무엇부터 할까요?</h2><span>MENU</span></div>
-<div class="worlds">${MENU.map(([id, name, en, glyph, desc]) => `<button class="world-card" style="--accent:${ACCENT}" data-go="${id}"><div class="world-top"><span>${en}</span></div><div class="pixel-icon glyph" aria-hidden="true">${glyph}</div><h3>${name}</h3><p>${desc()}</p><div class="card-foot"><span></span><span class="arrow">↗</span></div></button>`).join('')}</div>
+<div class="worlds">${MENU.map(([id, name, en, glyph, desc]) => `<button class="world-card${id === 'learn' ? ' dl-feature' : ''}" style="--accent:${ACCENT}" data-go="${id}"><div class="world-top"><span>${en}</span></div><div class="pixel-icon glyph" aria-hidden="true">${glyph}</div><h3>${name}</h3><p>${desc()}</p><div class="card-foot"><span></span><span class="arrow">↗</span></div></button>`).join('')}</div>
 <div class="quick-links"><button class="quick" data-action="wrong"><span>↻</span><span><strong>오답 도감 · 응용 재도전</strong><small>놓친 ${wrongN}문제 · 숫자만 바꿔 다시</small></span><span class="arrow">→</span></button><button class="quick" data-action="records"><span>⚑</span><span><strong>나의 풀이 기록</strong><small>점수와 챕터별 성과</small></span><span class="arrow">→</span></button></div>
 <details class="notice"><summary>출처와 범위 안내</summary><p>반도체와 생성형 AI 디자인 강의자료(9~14주차)를 바탕으로 직접 구성한 연습문제입니다. 실제 시험 문항·범위를 보장하지 않습니다. 저장 기록은 이 기기의 브라우저에만 남습니다.</p></details>`);
 }
@@ -135,6 +140,7 @@ function setupPage() {
 <div class="field">문제 수<div class="segmented">${[10, 20, 50, 'all'].map(c => `<button class="chip ${setup.count === c ? 'active' : ''}" data-count="${c}" aria-pressed="${setup.count === c}">${c === 'all' ? '전체' : c + '문제'}</button>`).join('')}</div></div>
 <p class="muted" style="margin-bottom:18px">선택 가능한 ${n}문제 중 ${setup.count === 'all' ? n : Math.min(setup.count, n)}문제를 무작위로 출제해요.</p>
 <button class="primary full" data-action="start" ${n ? '' : 'disabled'}>풀기 시작 →</button>
+<div class="actions"><button class="secondary" style="flex:1" data-action="print-sheet">🖨 문제지 PDF</button><button class="secondary" style="flex:1" data-action="print-answers">🖨 해설 포함 PDF</button></div>
 <p class="muted" style="margin-top:14px">타이머 ${data.settings.timer ? 'ON' : 'OFF'} · 효과음 ${data.settings.sound ? 'ON' : 'OFF'} · 우측 상단 ⚙에서 변경</p></section>
 <aside class="panel setup-info"><h2 style="font-size:18px;margin-bottom:15px">풀이 가이드</h2><ul class="info-list"><li><b>정답 +10 XP</b> · 3연속부터 +5 보너스</li><li><b>해설 바로 확인</b> · 정답/오답 모두 설명이 나와요</li><li><b>오답 도감</b> · 틀린 문제는 모이고, 숫자만 바꿔 다시 풀 수 있어요</li><li><b>자동 저장</b> · 중간에 멈춰도 이어갈 수 있어요</li></ul></aside></div>`);
 }
@@ -150,7 +156,7 @@ function quiz() {
 ${q.type === 'short'
     ? `<label class="muted" for="short-answer">생각한 답을 적어 보세요 (선택)</label><input id="short-answer" class="short-input" autocomplete="off" placeholder="여기에 답을 입력하세요" value="${esc(session.draft)}" ${revealed || r ? 'disabled' : ''}>${!revealed && !r ? '<button class="secondary full" data-action="reveal">예시 답안 확인</button>' : ''}`
     : `<div class="options ${q.type === 'ox' ? 'ox' : ''}">${item.options.map((o, i) => `<button class="option ${r ? (o === q.answer ? 'correct' : r.selected === o ? 'wrong' : '') : ''}" data-option="${i}" ${r ? 'disabled' : ''}>${q.type === 'mc' ? `<span class="number">${i + 1}</span>` : ''}<span>${esc(o)}</span>${r && o === q.answer ? ' <span aria-label="정답">✓</span>' : ''}${r && r.selected === o && !r.correct ? ' <span aria-label="오답">✕</span>' : ''}</button>`).join('')}</div>`}
-${r || revealed ? `<div class="feedback ${r && !r.correct ? 'bad' : ''}" role="status"><h2>${r ? (r.timedOut ? '시간이 다 됐어요' : r.correct ? '정답이에요!' : '아쉬워요, 해설을 읽어 봐요') : '예시 답안을 확인해 보세요'}</h2><p class="answer">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.explanation)}</p>${q.type === 'short' && !r ? `<p class="muted">${normalize(session.draft) && q.aliases.some(a => normalize(a) === normalize(session.draft)) ? '입력한 답이 예시와 일치해요.' : '핵심 의미가 맞는지 확인한 후 직접 채점해 주세요.'}</p><div class="self-actions"><button class="secondary" data-self="wrong">다시 공부할래요</button><button class="primary" data-self="correct">맞혔어요</button></div>` : ''}${source(q)}</div>` : ''}
+${r || revealed ? `<div class="feedback ${r && !r.correct ? 'bad' : ''}" role="status"><h2>${r ? (r.timedOut ? '시간이 다 됐어요' : r.correct ? '정답이에요!' : '아쉬워요, 해설을 읽어 봐요') : '예시 답안을 확인해 보세요'}</h2><p class="answer">정답 · ${esc(q.answer.split(' / ')[0])}</p><p>${esc(q.type === 'mc' ? remapNumbers(q.explanation, q.options, item.options) : q.explanation)}</p>${q.type === 'short' && !r ? `<p class="muted">${normalize(session.draft) && q.aliases.some(a => normalize(a) === normalize(session.draft)) ? '입력한 답이 예시와 일치해요.' : '핵심 의미가 맞는지 확인한 후 직접 채점해 주세요.'}</p><div class="self-actions"><button class="secondary" data-self="wrong">다시 공부할래요</button><button class="primary" data-self="correct">맞혔어요</button></div>` : ''}${source(q)}</div>` : ''}
 ${r ? `<div class="next-wrap"><button class="primary full" data-action="next">${session.index === session.queue.length - 1 ? '결과 보기' : '다음 문제 →'}</button></div>` : ''}</section>
 <p class="notice">키보드: 1~4 / O·X / Enter</p>`);
   if (!r && !revealed) runTimer();
@@ -281,11 +287,12 @@ async function action(a) {
   if (a === 'reveal') reveal();
   if (a === 'next') next();
   if (a === 'variant') await start(Object.keys(data.wrong).map(byId).filter(Boolean), 'variant');
+  if (a === 'print-sheet' || a === 'print-answers') { if (!printBank({ bank, chapters: CHAPTER_LIST, title: document.title, chapter: setup.chapter, withAnswers: a === 'print-answers', esc })) toast('인쇄할 문제가 없어요.'); else toast('인쇄 창에서 "PDF로 저장"을 고르세요.'); }
   if (a === 'flip') { fc.flipped = !fc.flipped; cardsPage(); }
   if (a === 'prev') { fc.i = Math.max(0, fc.i - 1); fc.flipped = false; cardsPage(); }
   if (a === 'reset-cards' && await ask('카드 진행을 초기화할까요?', '“알아요/헷갈려요” 표시가 모두 지워집니다.')) { data.cards = {}; fc.i = 0; fc.flipped = false; save(); cardsPage(); }
 }
-const GO = { bank: setupPage, summary: () => summaryPage(), cards: cardsPage, cheat: cheatPage, method: methodPage };
+const GO = { learn: () => learn.open(), bank: setupPage, summary: () => summaryPage(), cards: cardsPage, cheat: cheatPage, method: methodPage };
 
 main.addEventListener('click', async e => {
   const b = e.target.closest('button');
@@ -357,6 +364,13 @@ document.addEventListener('keydown', e => {
   if (i >= 0 && i < opts.length) { e.preventDefault(); answer(gradeChoice(current(), opts[i]), opts[i]); }
 });
 window.addEventListener('pagehide', () => { if (session) save(); });
+
+const learn = createLearn({
+  main, key: KEY, bank, remapNumbers, chapters: CHAPTER_LIST, summary: SUMMARY, esc, normalize, shuffle, sound, ask, toast,
+  addXp: n => { data.xp += n; save(); },
+  onOpen: () => { stopTimer(); view = 'learn'; },
+  home: () => nav(home)
+});
 
 // ───────── 시작 ─────────
 document.documentElement.style.setProperty('--accent', ACCENT);

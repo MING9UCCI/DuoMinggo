@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BANK, CHAPTER_LIST } from '../bank.js';
+import { BANK, CHAPTER_LIST } from '../ai/bank.js';
 import { GEN, makeVariant } from '../variants.js';
-import { SUMMARY, CARDS, CHEAT } from '../study.js';
+import { SUMMARY, CARDS, CHEAT } from '../ai/study.js';
 import { makeQueue, shuffle, normalize, gradeChoice } from '../engine.js';
 
 test('문제은행: 100문제, 고유 ID, 유효한 보기와 해설', () => {
