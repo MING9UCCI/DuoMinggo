@@ -3,7 +3,8 @@ const SUBJECTS = [
   { path: './ai/', key: 'ai-final-quest-v1', title: '인공지능', en: 'AI FINAL QUEST', glyph: '✦', accent: '#baa5ff', total: 131, desc: 'Chapter 7·8·10~17 · 퍼셉트론 → LSTM · 계산형 응용 문제' },
   { path: './genai/', key: 'genai-final-quest-v1', title: '생성형AI의 활용전략', en: 'GEN-AI FINAL QUEST', glyph: '✺', accent: '#c4f579', total: 100, desc: '제5·6·7장 · 모의문제 75 + 교재 보너스 25',
     extra: { href: 'https://adminmrobo.github.io/Gen_AI_Hannam_univ/final/', label: '교수님 기말 시뮬레이션 ↗' } },
-  { path: './semi/', key: 'semi-final-quest-v1', title: '반도체와 생성형 AI 디자인', en: 'SEMI FINAL QUEST', glyph: '◆', accent: '#8fb9ff', total: 100, desc: '9~14주차 · 사운드 · 반도체 · 영상 · 멀티모달 · 저작권' }
+  { path: './semi/', key: 'semi-final-quest-v1', title: '반도체와 생성형 AI 디자인', en: 'SEMI FINAL QUEST', glyph: '◆', accent: '#8fb9ff', total: 100, desc: '9~14주차 · 사운드 · 반도체 · 영상 · 멀티모달 · 저작권' },
+  { path: './db/', key: 'db-final-quest-v1', title: '데이터베이스', en: 'DB FINAL QUEST', glyph: '▦', accent: '#ffd988', total: 100, desc: '7~11장 · 정규화 · E-R 모델 · B-트리·해싱 · 회복 · 병행제어' }
 ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +24,7 @@ async function load() {
     try { exam = (await import(`${s.path}study.js`)).EXAM; } catch { /* 없으면 일정 생략 */ }
     const data = read(s.key) || {}, learn = read(`${s.key}-learn`) || {};
     const lessons = Object.keys(learn.done || {}).filter(k => k.startsWith('L')).length;
-    return { ...s, exam, dd: exam ? dday(exam.at) : null, xp: data.xp || 0, solved: (data.solved || []).length, wrong: Object.keys(data.wrong || {}).length, lessons };
+    return { ...s, exam, dd: exam?.at ? dday(exam.at) : null, xp: data.xp || 0, solved: (data.solved || []).length, wrong: Object.keys(data.wrong || {}).length, lessons };
   }));
   rows.sort((a, b) => (a.dd?.over ? 1 : 0) - (b.dd?.over ? 1 : 0) || (a.dd?.diff ?? 9e15) - (b.dd?.diff ?? 9e15));
   const next = rows.find(r => r.dd && !r.dd.over);

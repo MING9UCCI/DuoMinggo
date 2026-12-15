@@ -11,6 +11,7 @@
 | 인공지능 | `ai/` | Chapter 7·8·10–17 | 131 (계산형 38) | 70 |
 | 생성형AI의 활용전략 | `genai/` | 제5·6·7장 | 100 (모의 75 + 교재 25) | 40 |
 | 반도체와 생성형 AI 디자인 | `semi/` | 9–14주차 | 100 | 41 |
+| 데이터베이스 | `db/` | 7–11장 (정규화 · E-R · 저장과 접근 · 회복 · 병행 제어) | 100 | 49 |
 
 ## Features
 
@@ -33,7 +34,7 @@
 ├── variants.js            # 계산형 문제 생성기 (공통)
 ├── print.js               # 문제지·해설지 인쇄 (공통)
 ├── style.css, sw.js, manifest.webmanifest
-├── ai/ · genai/ · semi/   # 과목별 폴더
+├── ai/ · genai/ · semi/ · db/   # 과목별 폴더
 │   ├── index.html
 │   ├── app.js             # 화면과 상태
 │   ├── bank.js            # 문제은행
