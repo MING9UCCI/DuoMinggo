@@ -4,7 +4,8 @@ const SUBJECTS = [
   { path: './genai/', key: 'genai-final-quest-v1', title: '생성형AI의 활용전략', en: 'GEN-AI FINAL QUEST', glyph: '✺', accent: '#c4f579', total: 100, desc: '제5·6·7장 · 모의문제 75 + 교재 보너스 25',
     extra: { href: 'https://adminmrobo.github.io/Gen_AI_Hannam_univ/final/', label: '교수님 기말 시뮬레이션 ↗' } },
   { path: './semi/', key: 'semi-final-quest-v1', title: '반도체와 생성형 AI 디자인', en: 'SEMI FINAL QUEST', glyph: '◆', accent: '#8fb9ff', total: 100, desc: '9~14주차 · 사운드 · 반도체 · 영상 · 멀티모달 · 저작권' },
-  { path: './db/', key: 'db-final-quest-v1', title: '데이터베이스', en: 'DB FINAL QUEST', glyph: '▦', accent: '#ffd988', total: 100, desc: '7~11장 · 정규화 · E-R 모델 · B-트리·해싱 · 회복 · 병행제어' }
+  { path: './db/', key: 'db-final-quest-v1', title: '데이터베이스', en: 'DB FINAL QUEST', glyph: '▦', accent: '#ffd988', total: 100, desc: '7~11장 · 정규화 · E-R 모델 · B-트리·해싱 · 회복 · 병행제어' },
+  { path: './se/', key: 'se-final-quest-v1', title: '소프트웨어공학', en: 'SE FINAL QUEST', glyph: '⬡', accent: '#7fe0c4', total: 110, desc: '6~15장 학습활동 110문제 · 요구사항 · 모델링 · UML · 설계 · 디자인 패턴' }
 ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
